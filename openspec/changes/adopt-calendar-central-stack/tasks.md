@@ -30,3 +30,7 @@
   - Result: The root configuration lists the three containers, none with `ports`; its only volume key, `calendarbuddy-postgres-data`, is unique.
 - [x] 5.3 Run the root hardening check on the calendarBuddy containers and record the result.
   - Result: `scripts/ci/check-hardening.sh` passes all three containers in the default and build modes, with no exception.
+
+## 6. Review findings
+
+- [x] 6.1 Document in `README.md` and `docs/ARCHITECTURE.md` that the central stack is for fresh installations and that releases from before it cannot run in it, and replace the standalone Compose commands of the delivery section.
