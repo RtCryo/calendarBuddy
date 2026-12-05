@@ -33,7 +33,7 @@ x-hardening: &hardening
 services:
   calendarbuddy-postgres:
     <<: *hardening
-    image: postgres:18-alpine
+    image: postgres:19-alpine
     container_name: calendarbuddy-postgres
     # The image's postgres user. The data volume is owned by it, so no init container is needed.
     user: "70:70"
