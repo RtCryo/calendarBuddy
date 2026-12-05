@@ -2,11 +2,11 @@
 
 calendarBuddy is an independent homeBuddy service with a Spring Boot `calendar-api`, a React UI, and its own PostgreSQL database. The [documentation map](README.md) links the service entry points. The root [homeBuddy architecture](../../docs/ARCHITECTURE.md) owns cross-service contracts.
 
-authBuddy issues homeBuddy account tokens. The UI proxies `/api/auth/` to authBuddy over the external `homebuddy` network; other `/api/` requests go to `calendar-api`. The API validates RS256 tokens against authBuddy's JWKS, fetched as `auth` over the internal `calendarbuddy-identity` network shared only with authBuddy (the API does not join `homebuddy`, so no other stack can reach it), and stores only an account projection keyed by the token subject. It does not store passwords or issue tokens. The API also joins the internal `calendarbuddy-metrics` network, shared only with the central Prometheus and the central telemetry collector, which receives its traces.
+authBuddy issues homeBuddy account tokens. The UI proxies `/api/auth/` to authBuddy over the internal `calendarbuddy-identity` network; other `/api/` requests go to `calendarbuddy-calendar-api`. The API validates RS256 tokens against authBuddy's JWKS, fetched as `auth` over `calendarbuddy-identity`, and stores only an account projection keyed by the token subject. It does not store passwords or issue tokens. The API joins the internal `calendarbuddy-backend` network with PostgreSQL and the internal `calendarbuddy-metrics` network, shared only with the central Prometheus and the central telemetry collector, which receives its traces.
 
 One account represents one family. Its members and appointments are private to that account, and every session of the account may edit them. PostgreSQL owns account projections, members, appointments, participants, recurrence rules, and exceptions. No calendar data is shared with finanzBuddy.
 
-In local development, the UI uses port 3010, the API uses 8081, and PostgreSQL uses 5433. The production UI joins the external `homebuddy` network as `calendarbuddy-ui` and carries a `CALENDAR_DOMAIN` Traefik route. The root Traefik owns ports 80 and 443 on a shared host; the service-local Traefik profile is for standalone deployment.
+No container publishes a host port. The UI is served by the central edge at `https://calendar.<HOMEBUDDY_DOMAIN>` on the external `homebuddy-edge` network, and it joins `calendarbuddy-identity` as well.
 
 ## Data and API
 
@@ -18,7 +18,7 @@ The React UI loads the account time zone from `/api/account` before rendering pa
 
 ## Local run
 
-Start Rancher Desktop or another Docker engine. Create the external networks with `docker network create homebuddy` `docker network create --internal calendarbuddy-identity`, and `docker network create --internal calendarbuddy-metrics`, then start authBuddy. Set `POSTGRES_PASSWORD` and `CALENDAR_DOMAIN` in a local `.env` copied from `.env.example`, then run `docker compose up -d --build`. The UI is at `http://localhost:3010`; the API health endpoint is at `http://localhost:8081/actuator/health`.
+Start Rancher Desktop or another Docker engine. From the root workspace run `scripts/homebuddy.sh up --build`: the bootstrap creates the networks, the local CA, and the secrets, and starts the central stack. Open `https://calendar.localhost` after the homeBuddy CA certificate is trusted; `scripts/homebuddy.sh status` shows the health of the containers.
 
 ## Delivery and releases
 
