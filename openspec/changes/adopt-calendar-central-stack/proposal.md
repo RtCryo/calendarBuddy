@@ -2,7 +2,7 @@
 
 ## Why
 
-homeBuddy moves to one central Compose project (root change [`add-homebuddy-central-stack`](../../../../openspec/changes/add-homebuddy-central-stack/proposal.md)). calendarBuddy's stack still defines its own Traefik with Let's Encrypt, joins the shared `homebuddy` network, publishes host ports through its override, and names its services by short keys. Its volume `postgres-data` would also collide with finanzBuddy's volume of the same key inside the single project. The central stack needs calendarBuddy on the central edge and its own internal networks only, with container-name service keys, prefixed volumes, and the shared hardening baseline.
+homeBuddy moves to one central Compose project (root change [`add-homebuddy-central-stack`](https://github.com/RtCryo/homeBuddy/blob/main/openspec/changes/add-homebuddy-central-stack/proposal.md)). calendarBuddy's stack still defines its own Traefik with Let's Encrypt, joins the shared `homebuddy` network, publishes host ports through its override, and names its services by short keys. Its volume `postgres-data` would also collide with finanzBuddy's volume of the same key inside the single project. The central stack needs calendarBuddy on the central edge and its own internal networks only, with container-name service keys, prefixed volumes, and the shared hardening baseline.
 
 ## What Changes
 
