@@ -1,24 +1,75 @@
+# calendarBuddy service file of the central homeBuddy project (openspec: adopt-calendar-central-stack,
+# root change add-homebuddy-central-stack). The root docker-compose.yml includes this file and starts
+# it in the project `homebuddy`. Start the whole stack from the root workspace with
+# `scripts/homebuddy.sh up`; this file is not meant to run on its own.
+#
+# Networks (design decision 1):
+# - calendarbuddy-backend (internal): calendar-api and PostgreSQL. PostgreSQL is reachable as `postgres`.
+# - calendarbuddy-identity (internal, created by the root bootstrap): calendar-api fetches the JWKS
+#   from authBuddy as `auth`, and the UI proxies /api/ to calendar-api over the same network.
+# - calendarbuddy-metrics (internal, created by the root bootstrap): the central Prometheus scrapes
+#   calendar-api, and calendar-api sends traces to the central collector.
+# - homebuddy-edge (created by the root bootstrap): the UI is served by the central Traefik.
+#
+# Nothing is published on a host port, in any mode. Local builds come from the root build mode
+# (`scripts/homebuddy.sh up --build`).
+
+x-logging: &default-logging
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "3"
+
+# Baseline of root capability homebuddy-container-hardening, shared by every container here.
+x-hardening: &hardening
+  security_opt:
+    - no-new-privileges:true
+  cap_drop:
+    - ALL
+  read_only: true
+  restart: unless-stopped
+  logging: *default-logging
+
 services:
-  postgres:
+  calendarbuddy-postgres:
+    <<: *hardening
     image: postgres:18-alpine
     container_name: calendarbuddy-postgres
+    # The image's postgres user. The data volume is owned by it, so no init container is needed.
+    user: "70:70"
+    tmpfs:
+      - /var/run/postgresql
+      - /tmp
+    mem_limit: 512m
+    pids_limit: 256
     environment:
       POSTGRES_DB: ${POSTGRES_DB:-calendarbuddy}
       POSTGRES_USER: ${POSTGRES_USER:-calendarbuddy}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
     volumes:
-      - postgres-data:/var/lib/postgresql
+      - calendarbuddy-postgres-data:/var/lib/postgresql
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U $$POSTGRES_USER -d $$POSTGRES_DB"]
       interval: 5s
       timeout: 5s
       retries: 10
+    networks:
+      calendarbuddy-backend:
+        aliases:
+          - postgres
 
-  calendar-api:
+  calendarbuddy-calendar-api:
+    <<: *hardening
     image: ghcr.io/rtcryo/calendarbuddy-calendar-api:${CALENDARBUDDY_VERSION:?Set CALENDARBUDDY_VERSION to a released version (see .env.example)}
     container_name: calendarbuddy-calendar-api
+    # Non-root user of the image.
+    user: app
+    tmpfs:
+      - /tmp
+    mem_limit: 768m
+    pids_limit: 512
     depends_on:
-      postgres:
+      calendarbuddy-postgres:
         condition: service_healthy
     environment:
       SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/${POSTGRES_DB:-calendarbuddy}
@@ -38,73 +89,46 @@ services:
       retries: 10
       start_period: 40s
     networks:
-      - default
-      - calendarbuddy-identity
-      - calendarbuddy-metrics
+      calendarbuddy-backend: {}
+      calendarbuddy-identity: {}
+      calendarbuddy-metrics: {}
 
-  ui:
+  calendarbuddy-ui:
+    <<: *hardening
     image: ghcr.io/rtcryo/calendarbuddy-ui:${CALENDARBUDDY_VERSION:?Set CALENDARBUDDY_VERSION to a released version (see .env.example)}
     container_name: calendarbuddy-ui
+    # Unprivileged nginx (user nginx, UID 101), listening on 8080. Served by the central Traefik.
+    user: "101"
+    tmpfs:
+      - /tmp
+      - /var/cache/nginx
+    mem_limit: 64m
+    pids_limit: 64
     depends_on:
-      calendar-api:
+      calendarbuddy-calendar-api:
         condition: service_healthy
-    labels:
-      - "traefik.enable=true"
-      - "traefik.docker.network=homebuddy"
-      - "traefik.http.routers.calendarbuddy.rule=Host(`${CALENDAR_DOMAIN}`)"
-      - "traefik.http.routers.calendarbuddy.entrypoints=websecure"
-      - "traefik.http.routers.calendarbuddy.tls.certresolver=letsencrypt"
-      - "traefik.http.services.calendarbuddy.loadbalancer.server.port=80"
     networks:
-      default:
-      homebuddy:
-        aliases:
-          - calendarbuddy-ui
+      homebuddy-edge: {}
+      calendarbuddy-identity: {}
     healthcheck:
-      test: ["CMD", "wget", "-q", "--spider", "http://127.0.0.1/"]
+      test: ["CMD", "wget", "-q", "--spider", "http://127.0.0.1:8080/"]
       interval: 30s
       timeout: 3s
       retries: 3
 
-  traefik:
-    image: traefik:v3.7.19
-    container_name: calendarbuddy-traefik
-    profiles: [production]
-    command:
-      - "--providers.docker=true"
-      - "--providers.docker.exposedbydefault=false"
-      - "--entrypoints.web.address=:80"
-      - "--entrypoints.websecure.address=:443"
-      - "--entrypoints.web.http.redirections.entrypoint.to=websecure"
-      - "--entrypoints.web.http.redirections.entrypoint.scheme=https"
-      - "--certificatesresolvers.letsencrypt.acme.httpchallenge=true"
-      - "--certificatesresolvers.letsencrypt.acme.httpchallenge.entrypoint=web"
-      - "--certificatesresolvers.letsencrypt.acme.email=${TRAEFIK_ACME_EMAIL}"
-      - "--certificatesresolvers.letsencrypt.acme.storage=/letsencrypt/acme.json"
-    ports: ["80:80", "443:443"]
-    volumes:
-      - /var/run/docker.sock:/var/run/docker.sock:ro
-      - traefik-acme:/letsencrypt
-    networks: [homebuddy]
-
 volumes:
-  postgres-data:
-  traefik-acme:
+  # Named with the service prefix: Compose volume keys are scoped to the project `homebuddy`.
+  calendarbuddy-postgres-data:
 
 networks:
-  homebuddy:
+  calendarbuddy-backend:
+    internal: true
+  homebuddy-edge:
     external: true
-    name: homebuddy
-  # Internal-only network shared with authBuddy for the JWKS fetch (root
-  # capability homebuddy-deployment). Create it once per host:
-  #   docker network create --internal calendarbuddy-identity
+    name: homebuddy-edge
   calendarbuddy-identity:
     external: true
     name: calendarbuddy-identity
-  # Internal-only network shared only with the central Prometheus, which scrapes
-  # /actuator/prometheus (root capability homebuddy-monitoring). Create it once
-  # per host:
-  #   docker network create --internal calendarbuddy-metrics
   calendarbuddy-metrics:
     external: true
     name: calendarbuddy-metrics
