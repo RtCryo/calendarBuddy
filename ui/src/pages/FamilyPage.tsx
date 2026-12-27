@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react'
 import { Dialog } from '../components/Dialog'
 import { calendarApi, colors, familyApi, type Member, type RemovalImpact } from '../api/calendar'
 import { add, today } from '../calendar/dates'
+import { useDataChanged } from '../voice/changes'
 
 export function FamilyPage() {
   const [members, setMembers] = useState<Member[]>([])
@@ -15,8 +16,8 @@ export function FamilyPage() {
   const [impact, setImpact] = useState<RemovalImpact | null>(null)
   const [busy, setBusy] = useState(false)
 
-  const reload = useCallback(async () => {
-    setLoading(true)
+  const reload = useCallback(async (quiet = false) => {
+    if (!quiet) setLoading(true)
     try {
       const next = await familyApi.list()
       setMembers(next)
@@ -29,7 +30,12 @@ export function FamilyPage() {
     finally { setLoading(false) }
   }, [])
 
-  useEffect(() => { void Promise.resolve().then(reload) }, [reload])
+  useEffect(() => { void Promise.resolve().then(() => reload()) }, [reload])
+  useDataChanged(() => {
+    void reload(true)
+    // An open removal question shows the current effect, or closes when the member is gone.
+    if (removing) familyApi.impact(removing.id).then(setImpact).catch(() => setRemoving(null))
+  })
 
   const openEditor = (member: Member | 'new') => {
     setEditing(member)

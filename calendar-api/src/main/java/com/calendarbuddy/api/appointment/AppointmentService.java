@@ -153,6 +153,46 @@ public class AppointmentService {
         return single(row, localStart(row, zone));
     }
 
+    /**
+     * One appointment, or one occurrence of a series as the calendar shows it. The date is the
+     * occurrence's original date and may be left out for a detached occurrence.
+     */
+    @Transactional(readOnly = true)
+    public AppointmentResponse occurrence(
+            UUID accountId, ZoneId zone, long id, LocalDate occurrenceDate) {
+        AppointmentRecord current = require(accountId, id);
+        AppointmentRecord series =
+                current.seriesId() == null ? current : require(accountId, current.seriesId());
+        if (series.recurrenceFreq() == null) return single(current, localStart(current, zone));
+        LocalDate date = occurrenceDate == null ? current.originalDate() : occurrenceDate;
+        if (date == null) bad("occurrenceDate: required for a repeating appointment");
+        if (!recurrence.occursOn(series, localStart(series, zone), date)
+                || appointments
+                        .exdates(accountId, date, date.plusDays(1))
+                        .getOrDefault(series.id(), Set.of())
+                        .contains(date)) notFound();
+        Candidate item =
+                appointments
+                        .exception(accountId, series.id(), date)
+                        .map(exception -> detached(exception, date, series.version()))
+                        .orElseGet(() -> occurrence(series, date, zone));
+        return response(item, appointments.participantIds(item.row().id()));
+    }
+
+    /** Whether single occurrences of a series were changed or deleted. */
+    @Transactional(readOnly = true)
+    public boolean hasIndividualChanges(UUID accountId, long seriesId) {
+        return Boolean.TRUE.equals(
+                jdbc.queryForObject(
+                        "SELECT EXISTS(SELECT 1 FROM appointments WHERE account_id=? AND series_id=?)"
+                                + " OR EXISTS(SELECT 1 FROM appointment_exdates WHERE account_id=? AND series_id=?)",
+                        Boolean.class,
+                        accountId,
+                        seriesId,
+                        accountId,
+                        seriesId));
+    }
+
     @Transactional
     public AppointmentResponse create(UUID accountId, ZoneId zone, AppointmentRequest request) {
         AppointmentRecord input = validated(accountId, zone, 0, request, null, null);

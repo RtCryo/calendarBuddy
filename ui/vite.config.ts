@@ -9,6 +9,10 @@ export default defineConfig(({ mode }) => {
     plugins: [react(), tailwindcss()],
     server: {
       proxy: {
+        '/voice': {
+          target: env.VITE_VOICE_PROXY_TARGET || 'http://localhost:8080',
+          changeOrigin: true,
+        },
         '/api/auth': {
           target: env.VITE_AUTH_PROXY_TARGET || 'http://localhost:8090',
           changeOrigin: true,

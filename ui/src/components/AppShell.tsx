@@ -4,6 +4,7 @@ import { accountApi } from '../api/calendar'
 import { setAccountZone } from '../calendar/dates'
 import { getEmail } from '../auth/storage'
 import { SignOutButton } from '../auth/SignOutButton'
+import { VoiceAssistant } from '../voice/VoiceAssistant'
 
 const CalendarIcon = () => <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
   <rect x="3" y="5" width="18" height="16" rx="3" /><path d="M3 10h18M8 3v4M16 3v4" /></svg>
@@ -44,6 +45,7 @@ export function AppShell() {
       </header>
       <main className="main-content">{zoneReady ? <Outlet /> : <p role="status">Loading your workspace…</p>}</main>
       <footer className="workspace-footer">calendarBuddy · Make room for what matters.</footer>
+      <VoiceAssistant />
     </div>
   </div>
 }

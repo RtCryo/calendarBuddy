@@ -1,6 +1,6 @@
 # calendarBuddy
 
-calendarBuddy is the family calendar service in the [homeBuddy workspace](../README.md). It uses the shared homeBuddy account from authBuddy. One family account can manage up to 20 member profiles, one-off and recurring appointments, and month, week, and agenda views.
+calendarBuddy is the family calendar service in the [homeBuddy workspace](../README.md). It uses the shared homeBuddy account from authBuddy. One family account can manage up to 20 member profiles, one-off and recurring appointments, and month, week, and agenda views. With [voiceBuddy](https://github.com/RtCryo/voiceBuddy), signed-in family members can also manage the calendar by voice; see [voice control](docs/ARCHITECTURE.md#voice-control).
 
 See the [documentation map](docs/README.md), [architecture](docs/ARCHITECTURE.md), and [UI design system](ui/DESIGN_SYSTEM.md).
 
@@ -16,4 +16,4 @@ A release made before the move to the central stack cannot run in it: its UI lis
 
 ## Tests
 
-Run API tests in `calendar-api/` with `./mvnw verify` and format the sources with `./mvnw spotless:apply` (Spotless with google-java-format, AOSP style). Run UI checks in `ui/` with `npm ci`, `npm run test`, `npm run lint`, and `npm run build`. API integration tests require Docker for PostgreSQL Testcontainers.
+Run API tests in `calendar-api/` with `./mvnw verify` and format the sources with `./mvnw spotless:apply` (Spotless with google-java-format, AOSP style). Run UI checks in `ui/` with `npm ci`, `npm run test`, `npm run lint`, and `npm run build`. API integration tests require Docker for PostgreSQL Testcontainers. `shared/series-cases.json` is tested by both components.

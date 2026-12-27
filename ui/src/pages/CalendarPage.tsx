@@ -6,6 +6,7 @@ import { AppointmentDialog, type DialogTarget } from '../calendar/AppointmentDia
 import { add, display, monday, parse, shift, today as todayInZone } from '../calendar/dates'
 import { eventsOn } from '../calendar/layout'
 import { AgendaView, Chip, MonthView, WeekView } from '../calendar/views'
+import { useDataChanged } from '../voice/changes'
 
 type View = 'month' | 'week' | 'agenda'
 const views: View[] = ['month', 'week', 'agenda']
@@ -63,6 +64,8 @@ export function CalendarPage() {
   }, [from, to, memberId]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const refresh = async () => { await load() }
+  // No loading state, so an open dialog and what was typed into it stay.
+  useDataChanged(() => { load().then(loaded => { if (loaded) setError('') }).catch(() => setError('The calendar could not be loaded. Try again.')) })
   const reloadOccurrence = async (stale: Appointment) => {
     const fresh = await load()
     return fresh?.find(item => item.appointmentId === stale.appointmentId && item.occurrenceDate === stale.occurrenceDate)
