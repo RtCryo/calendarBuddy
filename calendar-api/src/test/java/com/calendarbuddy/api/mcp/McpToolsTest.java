@@ -401,6 +401,47 @@ class McpToolsTest {
     }
 
     @Test
+    void renamesAMemberAndFiltersTheSearch() throws Exception {
+        UUID account = UUID.randomUUID();
+        long ada = member(account, "Ada");
+        long ben = member(account, "Ben");
+        JsonNode renamed =
+                call(account, "update_family_member", Map.of("memberId", ben, "name", "Bea"))
+                        .get("updated");
+        assertThat(renamed.get("name").asString()).isEqualTo("Bea");
+        create(
+                account,
+                Map.of(
+                        "title",
+                        "Dentist",
+                        "start",
+                        "2026-11-04T10:00",
+                        "participantIds",
+                        List.of(ada)));
+        create(
+                account,
+                Map.of(
+                        "title",
+                        "Haircut",
+                        "start",
+                        "2026-11-05T10:00",
+                        "participantIds",
+                        List.of(ben)));
+
+        Map<String, Object> range = Map.of("from", "2026-11-01", "to", "2026-11-30");
+        Map<String, Object> byText = new java.util.HashMap<>(range);
+        byText.put("text", "DENT");
+        assertThat(call(account, "find_appointments", byText).get("appointments"))
+                .extracting(item -> item.get("title").asString())
+                .containsExactly("Dentist");
+        Map<String, Object> byMember = new java.util.HashMap<>(range);
+        byMember.put("memberId", ben);
+        assertThat(call(account, "find_appointments", byMember).get("appointments"))
+                .extracting(item -> item.get("title").asString())
+                .containsExactly("Haircut");
+    }
+
+    @Test
     void removesAMemberOnlyWithTheShownImpact() throws Exception {
         UUID account = UUID.randomUUID();
         long ada = member(account, "Ada");
