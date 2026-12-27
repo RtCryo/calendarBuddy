@@ -29,7 +29,7 @@ Tools SHALL take and return timed values as `YYYY-MM-DDTHH:mm` in the account's 
 - **THEN** nothing is stored and the error explains that this time does not exist
 
 ### Requirement: Defaults and partial changes
-Without an end, a timed appointment SHALL last one hour. Without participants, the only member SHALL be used; with several members the tool SHALL fail asking which one, and without members it SHALL say that a member must be created first. In an update, an omitted field SHALL stay unchanged and an empty value SHALL clear it, merged in one transaction.
+Without an end, a timed appointment SHALL last one hour. Without participants, the only member SHALL be used; with several members the tool SHALL fail asking which one, and without members it SHALL say that a member must be created first. In an update, an omitted field SHALL stay unchanged and an empty value SHALL clear it, merged in one transaction. A new start without an end SHALL keep the appointment's length.
 
 #### Scenario: One member
 - **WHEN** an appointment is created without participants in a family with one member

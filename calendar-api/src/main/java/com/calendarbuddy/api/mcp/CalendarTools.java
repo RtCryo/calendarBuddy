@@ -178,7 +178,8 @@ class CalendarTools {
                                 object(boundTarget, List.of("appointmentId", "version"), null)));
 
         String moveHint =
-                " Only given fields change; an empty value clears one. When moving, pass start and end.";
+                " Only given fields change; an empty value clears one. To move, pass only start: the length stays."
+                        + " Pass end only to change how long it lasts.";
         List<SyncToolSpecification> tools = new ArrayList<>();
         tools.add(
                 tool(
@@ -193,7 +194,9 @@ class CalendarTools {
                 tool(
                         json,
                         "find_appointments",
-                        "Find appointments between two dates (inclusive, at most 100 days), optionally by text or family member.",
+                        "Find appointments between two dates (inclusive, at most 100 days), optionally by text or family member."
+                                + " Without to, only the day from is searched. To find an appointment named without a date,"
+                                + " search from today with to 99 days later.",
                         Kind.READ,
                         null,
                         object(

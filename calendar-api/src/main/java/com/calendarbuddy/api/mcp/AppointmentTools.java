@@ -17,6 +17,7 @@ import java.time.OffsetDateTime;
 import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
 import java.time.format.TextStyle;
+import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -382,7 +383,11 @@ class AppointmentTools {
                     arguments.filled("start")
                             ? LocalTimes.date("start", arguments.text("start"))
                             : from;
-            endDate = arguments.filled("end") ? LocalTimes.date("end", arguments.text("end")) : to;
+            // A new start without an end moves the appointment and keeps its length.
+            endDate =
+                    arguments.filled("end")
+                            ? LocalTimes.date("end", arguments.text("end"))
+                            : startDate.plusDays(ChronoUnit.DAYS.between(from, to));
         } else {
             // Unchanged times keep their exact instant, also in an hour that occurs twice.
             if (arguments.filled("start"))
@@ -395,6 +400,12 @@ class AppointmentTools {
                 endAt =
                         startAt.toInstant()
                                 .plus(Duration.ofHours(1))
+                                .atZone(zone)
+                                .toOffsetDateTime();
+            else if (!current.allDay() && arguments.filled("start"))
+                endAt =
+                        startAt.toInstant()
+                                .plus(Duration.between(current.startAt(), current.endAt()))
                                 .atZone(zone)
                                 .toOffsetDateTime();
             else if (!current.allDay()) endAt = current.endAt().atZone(zone).toOffsetDateTime();

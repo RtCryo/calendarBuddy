@@ -237,6 +237,20 @@ class McpToolsTest {
         assertThat(updated.has("location")).isFalse();
         assertThat(updated.get("notes").asString()).isEqualTo("Card");
         assertThat(updated.get("start").asString()).isEqualTo("2026-11-03T17:00");
+        JsonNode longer =
+                call(
+                                account,
+                                "update_appointment",
+                                Map.of("appointmentId", id, "end", "2026-11-03T18:30"))
+                        .get("updated");
+        assertThat(longer.get("start").asString()).isEqualTo("2026-11-03T17:00");
+        JsonNode moved =
+                call(
+                                account,
+                                "update_appointment",
+                                Map.of("appointmentId", id, "start", "2026-11-04T11:30"))
+                        .get("updated");
+        assertThat(moved.get("end").asString()).isEqualTo("2026-11-04T13:00");
 
         assertThat(fail(account, "update_appointment", Map.of("appointmentId", id, "title", " ")))
                 .isEqualTo("title: 1 to 200 characters required");
