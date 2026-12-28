@@ -1,5 +1,12 @@
 # Changelog
 
+## [2.2.0](https://github.com/RtCryo/calendarBuddy/compare/v2.1.0...v2.2.0) (2026-12-28)
+
+
+### Features
+
+* redesign the calendar and add weather and day colors ([#57](https://github.com/RtCryo/calendarBuddy/issues/57)) ([48e611e](https://github.com/RtCryo/calendarBuddy/commit/48e611ef93608596e02b964dae5c0880a9f822c6))
+
 ## [2.1.0](https://github.com/RtCryo/calendarBuddy/compare/v2.0.0...v2.1.0) (2026-12-28)
 
 
