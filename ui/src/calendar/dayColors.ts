@@ -1,0 +1,23 @@
+import type { CSSProperties } from 'react'
+import { colors, type DayColors } from '../api/calendar'
+
+export const DEFAULT_DAY_COLORS: DayColors = { past: 'gray', today: 'indigo', coming: 'white', selected: 'indigo' }
+
+/** Day backgrounds: white, gray, light indigo, and the other member colors at 13 % over white, mixed in OKLab. */
+export const tones: Record<string, string> = {
+  white: '#ffffff', gray: '#eef2f6', indigo: '#e8e5fc', teal: '#e1eae7', coral: '#f7e6e2',
+  rose: '#f6e4e8', amber: '#f0e8e0', sky: '#e2eaf1', violet: '#ebe6f2', slate: '#e5e7eb',
+}
+/** The member colors themselves, used for today's circle and the selected day's frame. */
+export const solids: Record<string, string> = {
+  indigo: '#4f46b8', teal: '#116653', coral: '#ad3d2d', rose: '#a53059', amber: '#895500',
+  sky: '#216493', violet: '#70449a', slate: '#46556c',
+}
+export const backgroundKeys = ['white', 'gray', ...colors]
+
+export const colorName = (key: string) => key.charAt(0).toUpperCase() + key.slice(1)
+
+export function dayColorStyle(chosen: DayColors = DEFAULT_DAY_COLORS) {
+  return { '--day-past': tones[chosen.past], '--day-today': tones[chosen.today], '--day-coming': tones[chosen.coming],
+    '--today-accent': solids[chosen.today], '--selected-frame': solids[chosen.selected] } as CSSProperties
+}

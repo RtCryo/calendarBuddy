@@ -4,6 +4,8 @@ import { add, parse } from './dates'
 export type Errors = Partial<Record<'title' | 'participants' | 'start' | 'end' | 'interval' | 'weekdays' | 'until' | 'count', string>>
 
 const MINUTE = 60000
+/** A local date-time with both its date and its time. */
+const complete = (value: string | null): value is string => /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(value ?? '')
 
 /** Mirrors the API rules so obvious mistakes never reach the server. */
 export function validate(draft: AppointmentInput): Errors {
@@ -21,9 +23,9 @@ export function validate(draft: AppointmentInput): Errors {
       else if (draft.endDate > add(draft.startDate, 30)) errors.end = 'An appointment can last at most 31 days.'
     }
   } else {
-    if (!draft.startAt) errors.start = 'Enter a start date and time.'
-    if (!draft.endAt) errors.end = 'Enter an end date and time.'
-    if (draft.startAt && draft.endAt) {
+    if (!complete(draft.startAt)) errors.start = 'Enter a start date and time.'
+    if (!complete(draft.endAt)) errors.end = 'Enter an end date and time.'
+    if (complete(draft.startAt) && complete(draft.endAt)) {
       startDay = draft.startAt.slice(0, 10)
       const span = (Date.parse(`${draft.endAt}:00Z`) - Date.parse(`${draft.startAt}:00Z`)) / MINUTE
       if (span < 0) errors.end = 'The end cannot be before the start.'

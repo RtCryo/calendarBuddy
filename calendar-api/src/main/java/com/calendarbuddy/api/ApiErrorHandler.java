@@ -1,5 +1,6 @@
 package com.calendarbuddy.api;
 
+import com.calendarbuddy.api.account.FieldErrorsException;
 import java.util.Map;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.ExceptionHandler;
@@ -19,5 +20,11 @@ public class ApiErrorHandler {
         }
         return ResponseEntity.status(error.getStatusCode())
                 .body(Map.of("message", reason, "fieldErrors", fields));
+    }
+
+    @ExceptionHandler(FieldErrorsException.class)
+    public ResponseEntity<Map<String, Object>> fields(FieldErrorsException error) {
+        return ResponseEntity.badRequest()
+                .body(Map.of("message", error.getMessage(), "fieldErrors", error.getFieldErrors()));
     }
 }

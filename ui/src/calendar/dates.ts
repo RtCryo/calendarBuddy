@@ -104,14 +104,6 @@ export function scheduleChanged(before: AppointmentInput, after: AppointmentInpu
     || JSON.stringify(before.recurrence) !== JSON.stringify(after.recurrence)
 }
 
-export function shift(date: string, view: string, direction: number) {
-  if (view === 'week') return add(date, direction * 7)
-  if (view === 'agenda') return add(date, direction * 30)
-  const target = parse(`${date.slice(0, 7)}-01`)
-  target.setUTCMonth(target.getUTCMonth() + direction)
-  return iso(target)
-}
-
 /** Local days (account zone) an occurrence touches, as inclusive date strings. */
 export function spanOf(event: Appointment): [string, string] {
   if (event.allDay) return [event.startDate!, event.endDate!]
@@ -122,3 +114,41 @@ export function spanOf(event: Appointment): [string, string] {
 }
 
 export const initials = (name: string) => name.trim().split(/\s+/).map(part => part[0]).join('').slice(0, 2).toUpperCase()
+
+export const diffDays = (from: string, to: string) => Math.round((parse(to).getTime() - parse(from).getTime()) / 86400000)
+
+/** "Wed, 14 October" */
+export const shortDate = (text: string) => `${fullDate(text).slice(0, 3)}, ${display(text, { day: 'numeric', month: 'long' })}`
+
+/** "14 October" */
+export const dayMonth = (text: string) => display(text, { day: 'numeric', month: 'long' })
+
+export function relativeDay(day: string, today: string) {
+  const distance = diffDays(today, day)
+  if (distance === 0) return 'Today'
+  if (distance === 1) return 'Tomorrow'
+  if (distance === -1) return 'Yesterday'
+  return distance > 0 ? `In ${distance} days` : `${-distance} days ago`
+}
+
+const addMonths = (text: string, months: number) => {
+  const date = parse(`${text.slice(0, 7)}-01`)
+  date.setUTCMonth(date.getUTCMonth() + months)
+  const month = iso(date).slice(0, 7)
+  const last = new Date(Date.UTC(date.getUTCFullYear(), date.getUTCMonth() + 1, 0)).getUTCDate()
+  return `${month}-${String(Math.min(Number(text.slice(8)), last)).padStart(2, '0')}`
+}
+
+/** The month a month view centered on this day is named after: that of its week's Thursday. */
+export const headingMonth = (day: string) => add(monday(day), 3).slice(0, 7)
+
+/** Moves a day by whole headings: the result's week is named after the month that many later. */
+export function stepMonth(day: string, months: number) {
+  const target = addMonths(`${headingMonth(day)}-${day.slice(8)}`, months)
+  const heading = headingMonth(target)
+  if (heading < target.slice(0, 7)) return add(target, 7)
+  return heading > target.slice(0, 7) ? add(target, -7) : target
+}
+
+export const addMinutes = (local: string, minutes: number) => new Date(Date.parse(`${local}:00Z`) + minutes * 60000).toISOString().slice(0, 16)
+export const minutesBetween = (from: string, to: string) => (Date.parse(`${to}:00Z`) - Date.parse(`${from}:00Z`)) / 60000

@@ -6,9 +6,12 @@ import jakarta.persistence.Id;
 import jakarta.persistence.Table;
 import java.time.Instant;
 import java.util.UUID;
+import org.hibernate.annotations.DynamicUpdate;
 
 @Entity
 @Table(name = "accounts")
+// Only changed columns are written, so two settings saved at once do not overwrite each other.
+@DynamicUpdate
 public class Account {
     @Id private UUID id;
 
@@ -20,6 +23,27 @@ public class Account {
 
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt = Instant.now();
+
+    @Column(name = "weather_place_name")
+    private String weatherPlaceName;
+
+    @Column(name = "weather_latitude")
+    private Double weatherLatitude;
+
+    @Column(name = "weather_longitude")
+    private Double weatherLongitude;
+
+    @Column(name = "day_color_past")
+    private String dayColorPast;
+
+    @Column(name = "day_color_today")
+    private String dayColorToday;
+
+    @Column(name = "day_color_coming")
+    private String dayColorComing;
+
+    @Column(name = "day_color_selected")
+    private String dayColorSelected;
 
     protected Account() {}
 
@@ -46,5 +70,32 @@ public class Account {
 
     public Instant getCreatedAt() {
         return createdAt;
+    }
+
+    /** The chosen weather place, or null. */
+    public WeatherPlace getWeatherPlace() {
+        return weatherPlaceName == null
+                ? null
+                : new WeatherPlace(weatherPlaceName, weatherLatitude, weatherLongitude);
+    }
+
+    public void setWeatherPlace(WeatherPlace place) {
+        weatherPlaceName = place == null ? null : place.name();
+        weatherLatitude = place == null ? null : place.latitude();
+        weatherLongitude = place == null ? null : place.longitude();
+    }
+
+    /** The chosen day colors, or null while the account uses the defaults. */
+    public DayColors getDayColors() {
+        return dayColorPast == null
+                ? null
+                : new DayColors(dayColorPast, dayColorToday, dayColorComing, dayColorSelected);
+    }
+
+    public void setDayColors(DayColors colors) {
+        dayColorPast = colors == null ? null : colors.past();
+        dayColorToday = colors == null ? null : colors.today();
+        dayColorComing = colors == null ? null : colors.coming();
+        dayColorSelected = colors == null ? null : colors.selected();
     }
 }

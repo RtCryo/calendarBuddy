@@ -5,6 +5,7 @@ import { afterEach, beforeAll, expect, it, vi } from 'vitest'
 import { accountApi, calendarApi, familyApi } from '../api/calendar'
 import { AppRoutes } from '../App'
 import { clearSession, getToken, setSession } from '../auth/storage'
+import { resetViewport, setViewport } from '../test-utils'
 
 type Options = {
   product: string
@@ -29,6 +30,7 @@ afterEach(() => {
   clearSession()
   vi.restoreAllMocks()
   options = undefined
+  resetViewport()
   window.history.replaceState({}, '', '/')
 })
 
@@ -56,7 +58,7 @@ it('shows the element on signed-in pages only', async () => {
 })
 
 it('shows the calendar the assistant asks for and reports the view', async () => {
-  const range = openAt('/family')
+  const range = openAt('/settings')
   await waitFor(() => expect(options).toBeDefined())
   act(() => options!.pageActions[0].run({ date: '2026-11-03', view: 'week', member: 1 }))
   await waitFor(() => expect(range).toHaveBeenCalledWith('2026-11-02', '2026-11-09', 1))
@@ -75,6 +77,21 @@ it('reloads after a voice change and keeps the open dialog and its input', async
   await waitFor(() => expect(range.mock.calls.length).toBe(before + 1))
   expect(screen.getByLabelText('Title')).toHaveValue('Typed by hand')
   expect(screen.queryByText('Loading appointments…')).toBeNull()
+})
+
+it('shows a date while editing in the day panel and keeps the input, and opens the agenda\'s closed day', async () => {
+  setViewport(1440)
+  openAt('/calendar')
+  await userEvent.click(await screen.findByRole('button', { name: 'New appointment' }))
+  await userEvent.type(screen.getByLabelText('Title'), 'Typed by hand')
+  await waitFor(() => expect(options).toBeDefined())
+  act(() => options!.pageActions[0].run({ date: '2027-02-02' }))
+  await waitFor(() => expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('February 2027'))
+  expect(screen.getByLabelText('Title')).toHaveValue('Typed by hand')
+
+  await userEvent.click(screen.getByRole('button', { name: 'Cancel' }))
+  act(() => options!.pageActions[0].run({ date: '2027-02-03', view: 'agenda' }))
+  expect(await screen.findByRole('heading', { name: 'Wed, 3 February' })).toBeInTheDocument()
 })
 
 it('returns to sign-in when the voice service rejects the session', async () => {

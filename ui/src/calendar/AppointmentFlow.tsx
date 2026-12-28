@@ -1,14 +1,15 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import axios from 'axios'
 import { calendarApi, type Appointment, type AppointmentInput, type Member, type Recurrence } from '../api/calendar'
-import { Dialog } from '../components/Dialog'
+import { IconButton } from '../components/IconButton'
+import { BackIcon, CheckIcon, ClockIcon, CloseIcon, EditIcon, EndDateIcon, NoteIcon, PinIcon, RepeatIcon, TrashIcon, UsersIcon } from '../components/Icons'
 import { MemberBadge } from './MemberMarkers'
-import { dateRangeLabel, emptyInput, scheduleChanged, toInput, toPayload, weekdayNames, weekdayOf } from './dates'
+import { add, addMinutes, dateRangeLabel, diffDays, emptyInput, minutesBetween, scheduleChanged, shortDate, toInput, toPayload, weekdayNames, weekdayOf } from './dates'
 import { applyToSeries } from './series'
 import { validate, type Errors } from './validation'
 
 type Step = 'details' | 'edit' | 'scope-save' | 'warn-reset' | 'scope-delete' | 'confirm-delete' | 'conflict'
-export type DialogTarget =
+export type FlowTarget =
   | { kind: 'new'; day: string; hour: number; participantIds: number[] }
   | { kind: 'event'; event: Appointment }
 
@@ -22,15 +23,32 @@ const repeatLabel = (rule: Recurrence | null) => {
   return `Repeats ${every}${end}`
 }
 
-export function AppointmentDialog({ target, members, onClose, onChanged, onReload }: {
-  target: DialogTarget
+type Revealable = 'end' | 'repeat' | 'location' | 'notes'
+
+const isComplete = (value: string | null) => /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(value ?? '')
+const dayOf = (value: string | null) => (value ?? '').split('T')[0]
+const timeOf = (value: string | null) => (value ?? '').split('T')[1] ?? ''
+
+/**
+ * Details, editor, and follow-up steps of one appointment. It knows nothing about its container:
+ * the day panel renders it in place of the day, the dialog below the breakpoint.
+ */
+export function AppointmentFlow({ target, members, container, onClose, onLeave, onDirtyChange, onSaved, onChanged, onReload }: {
+  target: FlowTarget
   members: Member[]
+  container: 'panel' | 'dialog'
   onClose: () => void
-  onChanged: () => Promise<void>
+  /** Leaves the current step through `action`, after asking when unsaved input would be lost. */
+  onLeave: (action: () => void) => void
+  onDirtyChange: (dirty: boolean) => void
+  /** After saving, with the day on which the appointment starts. */
+  onSaved: (day: string) => void
+  onChanged: () => Promise<unknown>
   /** Re-reads the calendar and returns the current version of the occurrence, or null when it is gone. */
   onReload: (event: Appointment) => Promise<Appointment | null>
 }) {
   const isNew = target.kind === 'new'
+  const root = useRef<HTMLDivElement>(null)
   const [event, setEvent] = useState<Appointment | null>(target.kind === 'event' ? target.event : null)
   const [series, setSeries] = useState<Appointment | null>(null)
   const [step, setStep] = useState<Step>(isNew ? 'edit' : 'details')
@@ -41,6 +59,10 @@ export function AppointmentDialog({ target, members, onClose, onChanged, onReloa
   const [failure, setFailure] = useState('')
   const [busy, setBusy] = useState(false)
   const [loadError, setLoadError] = useState('')
+  const [opened, setOpened] = useState<Partial<Record<Revealable, boolean>>>({})
+  const [revealed, setRevealed] = useState<Revealable | null>(null)
+  /** The last complete length in minutes, kept when the start changes. */
+  const length = useRef(60)
 
   const seriesId = event?.recurring ? event.seriesId ?? event.appointmentId : null
   useEffect(() => {
@@ -62,6 +84,21 @@ export function AppointmentDialog({ target, members, onClose, onChanged, onReloa
 
   const patch = (next: Partial<AppointmentInput>) => setDraft(current => ({ ...current, ...next }))
   const patchRule = (next: Partial<Recurrence>) => setDraft(current => ({ ...current, recurrence: { ...current.recurrence!, ...next } }))
+
+  const open = (field: Revealable) => setOpened(current => ({ ...current, [field]: true }))
+  const reveal = (field: Revealable) => { open(field); setRevealed(field) }
+
+  const setStart = (day: string, time: string) => {
+    if (isComplete(draft.startAt) && isComplete(draft.endAt)) length.current = Math.max(0, minutesBetween(draft.startAt!, draft.endAt!))
+    const startAt = `${day}T${time}`
+    const endAt = isComplete(startAt) ? addMinutes(startAt, length.current)
+      : dayOf(draft.endAt) === dayOf(draft.startAt) ? `${day}T${timeOf(draft.endAt)}` : draft.endAt
+    patch({ startAt, endAt })
+  }
+  const setStartDate = (day: string) => {
+    const span = draft.startDate && draft.endDate ? Math.max(0, diffDays(draft.startDate, draft.endDate)) : 0
+    patch({ startDate: day, endDate: day ? add(day, span) : draft.endDate })
+  }
 
   const toggleAllDay = (allDay: boolean) => {
     const from = draft.allDay ? draft.startDate! : draft.startAt!.slice(0, 10)
@@ -88,7 +125,7 @@ export function AppointmentDialog({ target, members, onClose, onChanged, onReloa
         await calendarApi.update(series!.appointmentId, toPayload({ ...draft, recurrence: null, version: series!.version }), 'this', event!.occurrenceDate)
       } else await calendarApi.update(series!.appointmentId, toPayload(applyToSeries(series!, toInput(series!), baseline, draft)), 'all')
       await onChanged()
-      onClose()
+      onSaved(startDay)
     } catch (reason) {
       if (axios.isAxiosError(reason) && reason.response?.status === 409) setStep('conflict')
       else { setFailure('The appointment could not be saved. Check the dates and try again.'); setStep('edit') }
@@ -140,57 +177,116 @@ export function AppointmentDialog({ target, members, onClose, onChanged, onReloa
     finally { setBusy(false) }
   }
 
-  const heading = isNew ? 'New appointment' : step === 'edit' ? 'Edit appointment' : 'Appointment details'
+  const heading = isNew ? 'New appointment' : step === 'edit' || step === 'scope-save' || step === 'warn-reset' ? 'Edit appointment'
+    : step === 'details' ? event!.title : step === 'conflict' ? 'Appointment changed' : 'Delete appointment'
   const field = (name: keyof Errors) => ({ 'aria-invalid': errors[name] ? true : undefined, 'aria-describedby': errors[name] ? `error-${name}` : undefined })
   const fieldError = (name: keyof Errors) => errors[name] && <small id={`error-${name}`} className="field-error" aria-hidden="true">{errors[name]}</small>
   const participants = members.filter(member => event?.participantIds.includes(member.id))
   const ready = !event?.recurring || series !== null
   const rule = draft.recurrence
   const ruleChanged = JSON.stringify(baseline.recurrence) !== JSON.stringify(draft.recurrence)
+  const endDay = draft.allDay ? draft.endDate : dayOf(draft.endAt)
+  const showEnd = opened.end || endDay !== (draft.allDay ? draft.startDate : dayOf(draft.startAt))
+  const showRepeat = opened.repeat || !!rule
+  const showLocation = opened.location || !!draft.location
+  const showNotes = opened.notes || !!draft.notes
 
-  return <Dialog labelledBy="appointment-title" onClose={onClose} className="appointment-dialog">
-    <h2 id="appointment-title">{heading}</h2>
+  const dirty = (step === 'edit' || step === 'scope-save' || step === 'warn-reset') && JSON.stringify(draft) !== JSON.stringify(baseline)
+  const report = useRef(onDirtyChange)
+  useEffect(() => { report.current = onDirtyChange })
+  useEffect(() => { report.current(dirty) }, [dirty])
+  useEffect(() => () => report.current(false), [])
 
+  // Focus moves into every newly shown step.
+  useEffect(() => {
+    const node = root.current
+    const wanted = node?.querySelector<HTMLElement>('[data-autofocus]:not(:disabled)')
+    ;(wanted ?? node?.querySelector<HTMLElement>('h2'))?.focus()
+  }, [step])
+
+  const cancelEdit = () => {
+    if (isNew) { onClose(); return }
+    setDraft(baseline)
+    setErrors({})
+    setOpened({})
+    setStep('details')
+  }
+  const back = () => {
+    if (step === 'edit') onLeave(cancelEdit)
+    else if (step === 'scope-save' || step === 'warn-reset') setStep('edit')
+    else if (step === 'scope-delete' || step === 'confirm-delete') setStep('details')
+    else onClose()
+  }
+  const detail = (label: string, icon: React.ReactNode, children: React.ReactNode, className = '') =>
+    <div className={`detail-row ${className}`.trim()}><span className="detail-icon" title={label}>{icon}<span className="sr-only">{label}: </span></span>
+      <div>{children}</div></div>
+  const actions = step === 'details' && event && <>
+    <IconButton label="Delete" icon={<TrashIcon />} className="danger" disabled={!ready || busy}
+      onClick={() => setStep(event.recurring ? 'scope-delete' : 'confirm-delete')} />
+    <IconButton label="Edit" icon={<EditIcon />} className="primary" disabled={!ready} onClick={() => setStep('edit')} data-autofocus />
+  </>
+
+  return <div ref={root} className={`flow flow-${container}`}
+    onKeyDown={container === 'panel' ? e => { if (e.key === 'Escape') { e.stopPropagation(); back() } } : undefined}>
+    <header className="flow-header">
+      {container === 'panel' && <IconButton label="Back" icon={<BackIcon />} className="quiet" onClick={back} />}
+      <div className="flow-title">
+        <h2 id="appointment-title" tabIndex={-1} className={container === 'panel' && step === 'details' ? 'sr-only' : ''}>{heading}</h2>
+        {container === 'panel' && startDay && <p>{shortDate(startDay)}</p>}
+      </div>
+      {container === 'panel' ? actions : <IconButton label="Close" icon={<CloseIcon />} className="quiet" onClick={onClose} />}
+    </header>
+    <div className="flow-body">
     {step === 'details' && event && <div className="appointment-details">
-      <h3>{event.title}</h3>
-      <p>{dateRangeLabel(event)}</p>
-      {event.recurring && <p className="repeat-note"><span aria-hidden="true">↻ </span>{repeatLabel(series?.recurrence ?? event.recurrence)}</p>}
-      <p className="detail-members">{participants.length ? participants.map(member => <MemberBadge key={member.id} member={member} showName />) : 'No participants'}</p>
-      {event.location && <p><strong>Location:</strong> {event.location}</p>}
-      {event.notes && <p className="detail-notes"><strong>Notes:</strong> {event.notes}</p>}
+      {container === 'panel' && <h3 aria-hidden="true">{event.title}</h3>}
+      {detail('Time', <ClockIcon />, <strong>{dateRangeLabel(event)}</strong>)}
+      {event.recurring && detail('Repeat', <RepeatIcon />, repeatLabel(series?.recurrence ?? event.recurrence), 'repeat-note')}
+      {detail('Participants', <UsersIcon />, <span className="detail-members">{participants.length
+        ? participants.map(member => <MemberBadge key={member.id} member={member} showName />) : 'No participants'}</span>)}
+      {event.location && detail('Location', <PinIcon />, event.location)}
+      {event.notes && detail('Notes', <NoteIcon />, event.notes, 'detail-notes')}
       {failure && <p role="alert" className="error-message">{failure}</p>}
       {loadError && <p role="alert" className="error-message">{loadError}</p>}
-      <div className="dialog-actions">
-        <button type="button" className="button button-danger" disabled={!ready || busy}
-          onClick={() => setStep(event.recurring ? 'scope-delete' : 'confirm-delete')}>Delete</button>
-        <button type="button" className="button button-secondary" onClick={onClose}>Close</button>
-        <button type="button" className="button button-primary" disabled={!ready} onClick={() => setStep('edit')} autoFocus>Edit</button>
-      </div>
+      {container === 'dialog' && <div className="dialog-actions">{actions}</div>}
     </div>}
 
     {step === 'edit' && <form onSubmit={submit} noValidate>
       {failure && <p role="alert" className="error-message">{failure}</p>}
       <label className="field">Title
-        <input autoFocus maxLength={200} value={draft.title} onChange={e => patch({ title: e.target.value })} {...field('title')} />
+        <input data-autofocus maxLength={200} value={draft.title} onChange={e => patch({ title: e.target.value })} {...field('title')} />
         {fieldError('title')}</label>
-      <label className="check-label"><input type="checkbox" checked={draft.allDay} onChange={e => toggleAllDay(e.target.checked)} /> All day</label>
-      <div className="form-two">{draft.allDay ? <>
-        <label className="field">Start date<input type="date" value={draft.startDate ?? ''} onChange={e => patch({ startDate: e.target.value })} {...field('start')} />{fieldError('start')}</label>
-        <label className="field">End date<input type="date" value={draft.endDate ?? ''} onChange={e => patch({ endDate: e.target.value })} {...field('end')} />{fieldError('end')}</label></> : <>
-        <label className="field">Start<input type="datetime-local" value={draft.startAt ?? ''} onChange={e => patch({ startAt: e.target.value })} {...field('start')} />{fieldError('start')}</label>
-        <label className="field">End<input type="datetime-local" value={draft.endAt ?? ''} onChange={e => patch({ endAt: e.target.value })} {...field('end')} />{fieldError('end')}</label></>}</div>
+      <div className="form-times">{draft.allDay ? <>
+        <label className="field">Date<input type="date" value={draft.startDate ?? ''} onChange={e => setStartDate(e.target.value)} {...field('start')} />{fieldError('start')}</label>
+        {showEnd && <label className="field">End date<input type="date" autoFocus={revealed === 'end'} value={draft.endDate ?? ''}
+          onChange={e => { open('end'); patch({ endDate: e.target.value }) }} {...field('end')} />{fieldError('end')}</label>}</> : <>
+        <label className="field">Date<input type="date" value={dayOf(draft.startAt)} onChange={e => setStart(e.target.value, timeOf(draft.startAt))} {...field('start')} />{fieldError('start')}</label>
+        <label className="field">Start<input type="time" value={timeOf(draft.startAt)} onChange={e => setStart(dayOf(draft.startAt), e.target.value)} {...field('start')} /></label>
+        <label className="field">End<input type="time" value={timeOf(draft.endAt)} onChange={e => patch({ endAt: `${dayOf(draft.endAt) || dayOf(draft.startAt)}T${e.target.value}` })} {...field('end')} />{!showEnd && fieldError('end')}</label>
+        {showEnd && <label className="field">End date<input type="date" autoFocus={revealed === 'end'} value={dayOf(draft.endAt)}
+          onChange={e => { open('end'); patch({ endAt: `${e.target.value}T${timeOf(draft.endAt)}` }) }} {...field('end')} />{fieldError('end')}</label>}</>}</div>
       <fieldset className="participant-choices" aria-describedby={errors.participants ? 'error-participants' : undefined}>
-        <legend>Participants</legend>
-        {members.map(member => <label key={member.id} className="check-label">
-          <input type="checkbox" checked={draft.participantIds.includes(member.id)}
-            onChange={e => patch({ participantIds: e.target.checked ? [...draft.participantIds, member.id] : draft.participantIds.filter(id => id !== member.id) })} />
-          <MemberBadge member={member} showName /></label>)}
+        <legend>Who</legend>
+        {members.map(member => {
+          const chosen = draft.participantIds.includes(member.id)
+          return <label key={member.id} className="member-pill">
+            <input type="checkbox" checked={chosen}
+              onChange={e => patch({ participantIds: e.target.checked ? [...draft.participantIds, member.id] : draft.participantIds.filter(id => id !== member.id) })} />
+            <MemberBadge member={member} showName />{chosen && <CheckIcon size={16} />}</label>
+        })}
         {fieldError('participants')}</fieldset>
-
-      <label className="field">Repeat
-        <select value={rule?.frequency ?? ''} disabled={!ready} onChange={e => setFrequency(e.target.value)}>
+      <div className="form-extras">
+        <label className="check-label"><input type="checkbox" checked={draft.allDay} onChange={e => toggleAllDay(e.target.checked)} /> All day</label>
+        <span className="extra-buttons">
+          {!showEnd && <IconButton label="Add end date" icon={<EndDateIcon />} onClick={() => reveal('end')} />}
+          {!showRepeat && <IconButton label="Add repeat" icon={<RepeatIcon />} onClick={() => reveal('repeat')} />}
+          {!showLocation && <IconButton label="Add location" icon={<PinIcon />} onClick={() => reveal('location')} />}
+          {!showNotes && <IconButton label="Add notes" icon={<NoteIcon />} onClick={() => reveal('notes')} />}
+        </span>
+      </div>
+      {showRepeat && <label className="field">Repeat
+        <select autoFocus={revealed === 'repeat'} value={rule?.frequency ?? ''} disabled={!ready} onChange={e => setFrequency(e.target.value)}>
           <option value="">Does not repeat</option><option value="DAILY">Daily</option><option value="WEEKLY">Weekly</option>
-          <option value="MONTHLY">Monthly</option><option value="YEARLY">Yearly</option></select></label>
+          <option value="MONTHLY">Monthly</option><option value="YEARLY">Yearly</option></select></label>}
       {rule && <>
         <label className="field">Every (number of {units[rule.frequency]}s)
           <input type="number" min={1} max={99} value={rule.interval || ''}
@@ -213,11 +309,12 @@ export function AppointmentDialog({ target, members, onClose, onChanged, onReloa
             onChange={e => patchRule({ count: Number(e.target.value) })} {...field('count')} />{fieldError('count')}</label>}
       </>}
       {loadError && <p role="alert" className="error-message">{loadError}</p>}
-      <label className="field">Location<input maxLength={200} value={draft.location ?? ''} onChange={e => patch({ location: e.target.value })} /></label>
-      <label className="field">Notes<textarea maxLength={2000} value={draft.notes ?? ''} onChange={e => patch({ notes: e.target.value })} /></label>
+      {showLocation && <label className="field">Location<input autoFocus={revealed === 'location'} maxLength={200} value={draft.location ?? ''}
+        onChange={e => { open('location'); patch({ location: e.target.value }) }} /></label>}
+      {showNotes && <label className="field">Notes<textarea autoFocus={revealed === 'notes'} maxLength={2000} value={draft.notes ?? ''}
+        onChange={e => { open('notes'); patch({ notes: e.target.value }) }} /></label>}
       <div className="dialog-actions">
-        <button type="button" className="button button-secondary"
-          onClick={isNew ? onClose : () => { setDraft(baseline); setErrors({}); setStep('details') }}>Cancel</button>
+        <button type="button" className="button button-secondary" onClick={cancelEdit}>Cancel</button>
         <button className="button button-primary" disabled={busy || !ready}>{busy ? 'Saving…' : 'Save'}</button>
       </div>
     </form>}
@@ -227,21 +324,21 @@ export function AppointmentDialog({ target, members, onClose, onChanged, onReloa
       {ruleChanged && <p className="notice">Repeat settings apply to all occurrences only.</p>}
       <div className="dialog-actions">
         <button className="button button-secondary" onClick={() => setStep('edit')}>Cancel</button>
-        <button className="button button-secondary" autoFocus disabled={busy} onClick={() => chooseSave('this')}>This occurrence</button>
+        <button className="button button-secondary" data-autofocus disabled={busy} onClick={() => chooseSave('this')}>This occurrence</button>
         <button className="button button-primary" disabled={busy} onClick={() => chooseSave('all')}>All occurrences</button>
       </div></div>}
 
     {step === 'warn-reset' && <div>
       <p role="alert" className="notice notice-warning">Changing the schedule of all occurrences resets individually changed or deleted occurrences of this series. Save anyway?</p>
       <div className="dialog-actions">
-        <button className="button button-secondary" autoFocus onClick={() => setStep('edit')}>Back to editing</button>
+        <button className="button button-secondary" data-autofocus onClick={() => setStep('edit')}>Back to editing</button>
         <button className="button button-primary" disabled={busy} onClick={() => void persist('all')}>Save and reset</button>
       </div></div>}
 
     {step === 'scope-delete' && <div>
       <p>Delete only this occurrence of <strong>{event!.title}</strong>, or every occurrence?</p>
       <div className="dialog-actions">
-        <button className="button button-secondary" autoFocus onClick={() => setStep('details')}>Cancel</button>
+        <button className="button button-secondary" data-autofocus onClick={() => setStep('details')}>Cancel</button>
         <button className="button button-danger" disabled={busy} onClick={() => void remove('this')}>Delete this occurrence</button>
         <button className="button button-danger" disabled={busy} onClick={() => void remove('all')}>Delete all occurrences</button>
       </div></div>}
@@ -249,7 +346,7 @@ export function AppointmentDialog({ target, members, onClose, onChanged, onReloa
     {step === 'confirm-delete' && <div>
       <p>Delete <strong>{event!.title}</strong>? This cannot be undone.</p>
       <div className="dialog-actions">
-        <button className="button button-secondary" autoFocus onClick={() => setStep('details')}>Cancel</button>
+        <button className="button button-secondary" data-autofocus onClick={() => setStep('details')}>Cancel</button>
         <button className="button button-danger" disabled={busy} onClick={() => void remove(null)}>Delete appointment</button>
       </div></div>}
 
@@ -258,7 +355,8 @@ export function AppointmentDialog({ target, members, onClose, onChanged, onReloa
       {failure && <p role="alert" className="error-message">{failure}</p>}
       <div className="dialog-actions">
         <button className="button button-secondary" onClick={onClose}>Close</button>
-        <button className="button button-primary" autoFocus disabled={busy} onClick={() => void reloadAppointment()}>Reload appointment</button>
+        <button className="button button-primary" data-autofocus disabled={busy} onClick={() => void reloadAppointment()}>Reload appointment</button>
       </div></div>}
-  </Dialog>
+    </div>
+  </div>
 }
