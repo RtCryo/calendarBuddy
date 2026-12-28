@@ -2,7 +2,7 @@
 
 ## Why
 
-The root change [`add-homebuddy-monitoring`](https://github.com/RtCryo/homeBuddy/blob/main/openspec/changes/add-homebuddy-monitoring/proposal.md) adds one central Prometheus and Grafana for every homeBuddy service. `calendar-api` lists `prometheus` in its actuator exposure but has no Prometheus registry, its security rules permit only the health endpoints, and it records no business metrics, so calendarBuddy is invisible in monitoring.
+The root change [`add-homebuddy-monitoring`](https://github.com/RtCryo/homeBuddy/blob/main/openspec/changes/archive/2026-11-07-add-homebuddy-monitoring/proposal.md) adds one central Prometheus and Grafana for every homeBuddy service. `calendar-api` lists `prometheus` in its actuator exposure but has no Prometheus registry, its security rules permit only the health endpoints, and it records no business metrics, so calendarBuddy is invisible in monitoring.
 
 ## What Changes
 

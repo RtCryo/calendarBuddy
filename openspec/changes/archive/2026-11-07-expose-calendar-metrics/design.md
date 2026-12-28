@@ -2,7 +2,7 @@
 
 ## Context
 
-See proposal.md. `calendar-api` exposes `health,info,prometheus` in `application.yml` but has no registry, and its security chain permits only `/actuator/health` and `/error` without a token. The UI proxies only `/api/auth/` and `/api/`, so actuator paths are not reachable from browsers. The root design is in [`add-homebuddy-monitoring`](https://github.com/RtCryo/homeBuddy/blob/main/openspec/changes/add-homebuddy-monitoring/design.md).
+See proposal.md. `calendar-api` exposes `health,info,prometheus` in `application.yml` but has no registry, and its security chain permits only `/actuator/health` and `/error` without a token. The UI proxies only `/api/auth/` and `/api/`, so actuator paths are not reachable from browsers. The root design is in [`add-homebuddy-monitoring`](https://github.com/RtCryo/homeBuddy/blob/main/openspec/changes/archive/2026-11-07-add-homebuddy-monitoring/design.md).
 
 ## Decisions
 

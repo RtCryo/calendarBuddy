@@ -2,7 +2,7 @@
 
 ## Why
 
-The root change [`add-homebuddy-tracing`](https://github.com/RtCryo/homeBuddy/blob/main/openspec/changes/add-homebuddy-tracing/proposal.md) adds a central Tempo trace store behind the homeBuddy telemetry collector. `calendar-api` records no traces today: a slow calendar view or a failed token validation (including the JWKS fetch from authBuddy) cannot be followed as one request, and its log lines cannot be matched to a request.
+The root change [`add-homebuddy-tracing`](https://github.com/RtCryo/homeBuddy/blob/main/openspec/changes/archive/2026-11-16-add-homebuddy-tracing/proposal.md) adds a central Tempo trace store behind the homeBuddy telemetry collector. `calendar-api` records no traces today: a slow calendar view or a failed token validation (including the JWKS fetch from authBuddy) cannot be followed as one request, and its log lines cannot be matched to a request.
 
 ## What Changes
 
