@@ -2,7 +2,7 @@
 
 ## Context
 
-The tool set and MCP contract are decided in the [root design](../../../../../openspec/changes/add-homebuddy-voice/design.md), decisions 6 (endpoint, confirmation, previews) and 7 (calendar tools). `AppointmentService` and `FamilyMemberService` hold validation, recurrence, and version checks. Local-time conversion (`ui/src/calendar/dates.ts`) and whole-series edits (`ui/src/calendar/series.ts`) exist only in the UI.
+The tool set and MCP contract are decided in the [root design](../../../../../openspec/changes/archive/2026-12-28-add-homebuddy-voice/design.md), decisions 6 (endpoint, confirmation, previews) and 7 (calendar tools). `AppointmentService` and `FamilyMemberService` hold validation, recurrence, and version checks. Local-time conversion (`ui/src/calendar/dates.ts`) and whole-series edits (`ui/src/calendar/series.ts`) exist only in the UI.
 
 ## Goals / Non-Goals
 

@@ -2,7 +2,7 @@
 
 ## Why
 
-The root change [`add-homebuddy-voice`](../../../../../openspec/changes/add-homebuddy-voice/proposal.md) gives homeBuddy voice control, and calendarBuddy is the first product to use it. Under the root capability `homebuddy-voice`, a product publishes its actions as MCP tools and embeds the voice button.
+The root change [`add-homebuddy-voice`](../../../../../openspec/changes/archive/2026-12-28-add-homebuddy-voice/proposal.md) gives homeBuddy voice control, and calendarBuddy is the first product to use it. Under the root capability `homebuddy-voice`, a product publishes its actions as MCP tools and embeds the voice button.
 
 ## What Changes
 
