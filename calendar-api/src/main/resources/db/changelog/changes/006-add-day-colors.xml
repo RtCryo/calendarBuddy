@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+                   xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+                   xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-4.29.xsd">
+    <changeSet id="006-add-day-colors" author="calendar-api">
+        <addColumn tableName="accounts">
+            <column name="day_color_past" type="VARCHAR(16)"/>
+            <column name="day_color_today" type="VARCHAR(16)"/>
+            <column name="day_color_coming" type="VARCHAR(16)"/>
+            <column name="day_color_selected" type="VARCHAR(16)"/>
+        </addColumn>
+        <sql>ALTER TABLE accounts ADD CONSTRAINT ck_accounts_day_colors CHECK (
+            num_nonnulls(day_color_past, day_color_today, day_color_coming, day_color_selected) IN (0, 4))</sql>
+        <rollback>
+            <sql>ALTER TABLE accounts DROP CONSTRAINT ck_accounts_day_colors</sql>
+            <dropColumn tableName="accounts" columnName="day_color_past"/>
+            <dropColumn tableName="accounts" columnName="day_color_today"/>
+            <dropColumn tableName="accounts" columnName="day_color_coming"/>
+            <dropColumn tableName="accounts" columnName="day_color_selected"/>
+        </rollback>
+    </changeSet>
+</databaseChangeLog>

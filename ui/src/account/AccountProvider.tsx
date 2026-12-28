@@ -1,0 +1,21 @@
+import { useCallback, useEffect, useState, type ReactNode } from 'react'
+import { accountApi, type Account } from '../api/calendar'
+import { setAccountZone } from '../calendar/dates'
+import { AccountContext } from './context'
+
+/**
+ * Loads the account once before the pages render: they convert dates in its time zone and
+ * show its day colors, so no default colors flash up.
+ */
+export function AccountProvider({ children }: { children: ReactNode }) {
+  const [account, setAccount] = useState<Account | null>(null)
+  const [ready, setReady] = useState(false)
+  const reload = useCallback(() => accountApi.get().then(loaded => {
+    setAccountZone(loaded.timeZone)
+    setAccount(loaded)
+  }).catch(() => undefined), [])
+  useEffect(() => { void reload().finally(() => setReady(true)) }, [reload])
+  return <AccountContext.Provider value={{ account, setAccount, reload }}>
+    {ready ? children : <p role="status">Loading your workspace…</p>}
+  </AccountContext.Provider>
+}

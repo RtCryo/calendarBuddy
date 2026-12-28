@@ -1,9 +1,9 @@
 import { expect, it } from 'vitest'
 import type { Appointment, AppointmentInput } from '../api/calendar'
-import { fullDate, initials, setAccountZone, shift, spanOf, toInstant, toLocal } from './dates'
+import { fullDate, initials, relativeDay, setAccountZone, spanOf, stepMonth, toInstant, toLocal } from './dates'
 import { applyToSeries } from './series'
 import { validate } from './validation'
-import { layoutDay } from './layout'
+import { layoutCompactWeek, layoutDay, layoutWeek, monthWeeks } from './layout'
 
 const input = (extra: Partial<AppointmentInput> = {}): AppointmentInput => ({ title: 'Swimming', location: null, notes: null, allDay: false,
   startAt: '2026-11-03T16:00', endAt: '2026-11-03T17:00', startDate: null, endDate: null, participantIds: [1], recurrence: null, version: 1, ...extra })
@@ -19,8 +19,9 @@ it('converts between account-zone local times and instants across daylight-savin
 
 it('formats English dates independent of the browser locale', () => {
   expect(fullDate('2026-11-03')).toBe('Tuesday, 3 November 2026')
-  expect(shift('2026-01-31', 'month', 1)).toBe('2026-02-01')
-  expect(shift('2026-11-03', 'week', -1)).toBe('2026-10-27')
+  expect(relativeDay('2026-10-14', '2026-10-14')).toBe('Today')
+  expect(relativeDay('2026-10-08', '2026-10-14')).toBe('6 days ago')
+  expect(relativeDay('2026-10-18', '2026-10-14')).toBe('In 4 days')
 })
 
 it('treats an appointment ending at midnight as ending on the previous day', () => {
@@ -90,4 +91,72 @@ it('converts times in the time zone reported for the account', () => {
     expect(toLocal('2026-11-03T15:00:00Z')).toBe('2026-11-03T10:00')
     expect(toInstant('2026-11-03T10:00')).toBe('2026-11-03T15:00:00.000Z')
   } finally { setAccountZone('Europe/Berlin') }
+})
+
+const allDay = (id: number, from: string, to: string) => ({ appointmentId: id, occurrenceDate: from, allDay: true, startDate: from, endDate: to,
+  startAt: null, endAt: null, participantIds: [1] }) as unknown as Appointment
+const at = (id: number, day: string, time = '10:00', endDay = day, endTime = '11:00') => ({ appointmentId: id, occurrenceDate: day, allDay: false,
+  startAt: toInstant(`${day}T${time}`), endAt: toInstant(`${endDay}T${endTime}`), participantIds: [1] }) as Appointment
+const placed = (layout: { items: { event: Appointment; from: number; to: number; row: number }[] }) =>
+  layout.items.map(item => [item.event.appointmentId, item.from, item.to, item.row])
+
+it('centers the week of the shown day between two weeks, also at the turn of a year and at time changes', () => {
+  const span = (shown: string) => { const weeks = monthWeeks(shown); return [weeks.length, weeks[0][0], weeks[2][0], weeks[4][6]] }
+  expect(span('2026-10-14')).toEqual([5, '2026-09-28', '2026-10-12', '2026-11-01'])
+  expect(span('2027-01-01')).toEqual([5, '2026-12-14', '2026-12-28', '2027-01-17'])
+  expect(span('2026-12-31')).toEqual([5, '2026-12-14', '2026-12-28', '2027-01-17'])
+  for (const shown of ['2026-03-29', '2026-10-25']) {
+    const days = monthWeeks(shown).flat()
+    expect(new Set(days).size).toBe(35)
+    expect(monthWeeks(shown)[2][6]).toBe(shown)
+  }
+})
+
+it('names a month view after the Thursday of its week and moves by whole headings', () => {
+  expect(stepMonth('2026-10-01', 1)).toBe('2026-11-08')
+  expect(stepMonth('2026-11-01', 1)).toBe('2026-11-08')
+  expect(stepMonth('2026-11-03', -1)).toBe('2026-10-03')
+  expect(stepMonth('2026-01-31', 1)).toBe('2026-02-28')
+})
+
+it('lays bars across the days of a week first and cuts them at its edges', () => {
+  const week = monthWeeks('2026-10-14')[2]
+  const layout = layoutWeek(week, [at(3, '2026-10-12', '08:00'), allDay(1, '2026-10-10', '2026-10-14'), allDay(2, '2026-10-13', '2026-10-20')], 3)
+  expect(placed(layout)).toEqual([[2, 1, 6, 0], [1, 0, 2, 1], [3, 0, 0, 0]])
+  expect(layout.hidden).toEqual([0, 0, 0, 0, 0, 0, 0])
+})
+
+it('gives the last row to "+N more" and hides a bar on all of its days', () => {
+  const week = monthWeeks('2026-10-14')[2]
+  const events = [allDay(1, '2026-10-12', '2026-10-13'), at(2, '2026-10-12', '08:00'), at(3, '2026-10-12', '09:00'), at(4, '2026-10-12', '10:00')]
+  const one = layoutWeek(week, events, 1)
+  expect(placed(one)).toEqual([])
+  expect(one.hidden.slice(0, 3)).toEqual([4, 1, 0])
+  const three = layoutWeek(week, events, 3)
+  expect(placed(three)).toEqual([[1, 0, 1, 0], [2, 0, 0, 1]])
+  expect(three.hidden.slice(0, 2)).toEqual([2, 0])
+  const six = layoutWeek(week, events, 6)
+  expect(placed(six)).toHaveLength(4)
+  expect(six.hidden.every(count => count === 0)).toBe(true)
+
+  // A second bar that does not fit on one day disappears on its other day too.
+  const bars = layoutWeek(week, [allDay(1, '2026-10-12', '2026-10-13'), allDay(2, '2026-10-12', '2026-10-13'), at(3, '2026-10-12')], 2)
+  expect(placed(bars)).toEqual([[1, 0, 1, 0]])
+  expect(bars.hidden.slice(0, 2)).toEqual([2, 1])
+})
+
+it('treats a timed appointment past midnight as a bar over both days', () => {
+  const layout = layoutWeek(monthWeeks('2026-10-14')[2], [at(1, '2026-10-13', '22:00', '2026-10-14', '01:00')], 3)
+  expect(placed(layout)).toEqual([[1, 1, 2, 0]])
+  expect(layout.items[0]).toMatchObject({ bar: true })
+})
+
+it('shows a bar in a compact week only when none of its days has another appointment', () => {
+  const week = monthWeeks('2026-10-14')[0]
+  const bar = allDay(1, '2026-09-29', '2026-10-01')
+  const alone = layoutCompactWeek(week, [bar])
+  expect(placed(alone)).toEqual([[1, 1, 3, 0]])
+  const busy = layoutCompactWeek(week, [bar, at(2, '2026-09-30')])
+  expect(placed(busy)).toEqual([[1, 1, 1, 0], [1, 3, 3, 0]])
+  expect(busy.summaries[2]).toHaveLength(2)
 })

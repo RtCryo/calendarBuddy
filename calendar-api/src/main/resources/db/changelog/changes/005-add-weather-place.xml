@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+                   xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+                   xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-4.29.xsd">
+    <changeSet id="005-add-weather-place" author="calendar-api">
+        <addColumn tableName="accounts">
+            <column name="weather_place_name" type="VARCHAR(200)"/>
+            <column name="weather_latitude" type="DOUBLE PRECISION"/>
+            <column name="weather_longitude" type="DOUBLE PRECISION"/>
+        </addColumn>
+        <sql>ALTER TABLE accounts ADD CONSTRAINT ck_accounts_weather_place CHECK (
+            num_nonnulls(weather_place_name, weather_latitude, weather_longitude) IN (0, 3))</sql>
+        <rollback>
+            <sql>ALTER TABLE accounts DROP CONSTRAINT ck_accounts_weather_place</sql>
+            <dropColumn tableName="accounts" columnName="weather_place_name"/>
+            <dropColumn tableName="accounts" columnName="weather_latitude"/>
+            <dropColumn tableName="accounts" columnName="weather_longitude"/>
+        </rollback>
+    </changeSet>
+</databaseChangeLog>

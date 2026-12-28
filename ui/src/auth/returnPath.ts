@@ -3,7 +3,7 @@ export function safeReturnPath(path: string | null | undefined) {
       || path.includes('\\') || path.includes('://')
       || /%(?:2f|5c|2e)/i.test(path)) return '/calendar'
   const pathname = path.split(/[?#]/, 1)[0]
-  return pathname === '/calendar' || pathname === '/family' ? path : '/calendar'
+  return ['/calendar', '/settings', '/family'].includes(pathname) ? path : '/calendar'
 }
 
 export function returnPathFromLocation(state: unknown, search: string) {

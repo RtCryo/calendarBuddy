@@ -12,10 +12,16 @@ export type Appointment = {
 }
 export type AppointmentInput = Omit<Appointment, 'appointmentId' | 'occurrenceDate' | 'seriesId' | 'recurring'>
 
-export type Account = { email: string; timeZone: string }
+export type WeatherPlace = { name: string; latitude: number; longitude: number }
+export type DayColors = { past: string; today: string; coming: string; selected: string }
+export type Account = { email: string; timeZone: string; weatherPlace?: WeatherPlace | null; dayColors?: DayColors }
 
 export const accountApi = {
   get: async () => (await api.get<Account>('/account')).data,
+  setWeatherPlace: async (place: WeatherPlace) => (await api.put<Account>('/account/weather-place', place)).data,
+  clearWeatherPlace: async () => (await api.delete<Account>('/account/weather-place')).data,
+  setDayColors: async (colors: DayColors) => (await api.put<Account>('/account/day-colors', colors)).data,
+  resetDayColors: async () => (await api.delete<Account>('/account/day-colors')).data,
 }
 
 export const familyApi = {

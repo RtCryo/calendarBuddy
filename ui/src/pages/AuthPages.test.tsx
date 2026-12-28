@@ -1,3 +1,4 @@
+import { safeReturnPath } from '../auth/returnPath'
 import { cleanup, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { AxiosError } from 'axios'
@@ -48,11 +49,11 @@ function apiError(status?: number) {
 }
 
 describe('homeBuddy authentication', () => {
-  it('redirects a visitor to login and returns to the requested page', async () => {
+  it.each(['/family', '/settings'])('redirects a visitor to login and returns to %s', async path => {
     vi.spyOn(api, 'post').mockResolvedValue({ data: { token: 'issued-token', email: 'family@example.com' } })
-    render(<MemoryRouter initialEntries={['/family']}><Routes>
+    render(<MemoryRouter initialEntries={[path]}><Routes>
       <Route path="/login" element={<LoginPage />} />
-      <Route element={<ProtectedRoute />}><Route path="/family" element={<h1>Family ready</h1>} /></Route>
+      <Route element={<ProtectedRoute />}><Route path={path} element={<h1>Family ready</h1>} /></Route>
     </Routes></MemoryRouter>)
     expect(await screen.findByRole('heading', { name: 'Sign in' })).toBeInTheDocument()
     await fillLogin()
@@ -101,6 +102,13 @@ describe('homeBuddy authentication', () => {
     register()
     await userEvent.click(screen.getByRole('button', { name: 'Create account' }))
     expect(post).not.toHaveBeenCalled()
+  })
+
+  it('accepts the settings and the old family page as return paths', () => {
+    expect(safeReturnPath('/settings')).toBe('/settings')
+    expect(safeReturnPath('/family')).toBe('/family')
+    expect(safeReturnPath('/calendar?view=week')).toBe('/calendar?view=week')
+    expect(safeReturnPath('/elsewhere')).toBe('/calendar')
   })
 
   it('signs out and protects the family page again', async () => {

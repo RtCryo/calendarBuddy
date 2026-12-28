@@ -1,379 +1,712 @@
-import { cleanup, render, screen, waitFor, within } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { AxiosError } from 'axios'
-import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom'
-import { afterEach, beforeEach, expect, it, vi } from 'vitest'
+import { MemoryRouter, Route, Routes, useLocation, useNavigate } from 'react-router-dom'
+import { useEffect } from 'react'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { calendarApi, familyApi, type Appointment } from '../api/calendar'
+import { resetViewport, setViewport } from '../test-utils'
+import { announceDataChanged } from '../voice/changes'
+import { AccountContext } from '../account/context'
 import { CalendarPage } from './CalendarPage'
 
 const anna = { id: 1, name: 'Anna', color: 'coral' }
 const ben = { id: 2, name: 'Ben', color: 'teal' }
+const leo = { id: 3, name: 'Leo', color: 'amber' }
 
-beforeEach(() => { vi.spyOn(familyApi, 'list').mockResolvedValue([anna, ben]) })
-afterEach(() => { cleanup(); vi.restoreAllMocks(); vi.useRealTimers(); Object.defineProperty(window, 'innerWidth', { value: 1024, configurable: true }) })
+/** Wednesday, 14 October 2026, 13:10 in Berlin. */
+const NOW = '2026-10-14T11:10:00Z'
+const clock = (instant = NOW) => { vi.useFakeTimers({ shouldAdvanceTime: true }); vi.setSystemTime(new Date(instant)) }
+
+beforeEach(() => { vi.spyOn(familyApi, 'list').mockResolvedValue([anna, ben, leo]) })
+afterEach(() => { cleanup(); vi.restoreAllMocks(); vi.useRealTimers(); resetViewport() })
 
 const timed = (id: number, title: string, start: string, end: string, extra: Partial<Appointment> = {}): Appointment => ({
   appointmentId: id, occurrenceDate: start.slice(0, 10), seriesId: null, recurring: false, title, location: null, notes: null,
   allDay: false, startAt: `${start}:00+01:00`, endAt: `${end}:00+01:00`, startDate: null, endDate: null,
   participantIds: [1], recurrence: null, version: 3, ...extra,
 })
+const wholeDays = (id: number, title: string, from: string, to: string, extra: Partial<Appointment> = {}) =>
+  timed(id, title, `${from}T00:00`, `${to}T00:00`, { allDay: true, startAt: null, endAt: null, startDate: from, endDate: to, ...extra })
 const series = (extra: Partial<Appointment> = {}): Appointment => timed(10, 'Swimming', '2026-11-03T16:00', '2026-11-03T17:00', {
   seriesId: 10, recurring: true, participantIds: [2], version: 4,
   recurrence: { frequency: 'WEEKLY', interval: 1, weekdays: ['TUESDAY'], until: null, count: null }, ...extra })
 
-function Where() { const location = useLocation(); return <div data-testid="where">{location.pathname}{location.search}</div> }
+let goTo: (to: string | number) => void
+function Where() {
+  const location = useLocation()
+  const navigate = useNavigate()
+  useEffect(() => { goTo = to => void navigate(to as string) })
+  return <div data-testid="where">{location.search}</div>
+}
 function renderAt(url: string) {
   return render(<MemoryRouter initialEntries={[url]}><Where /><Routes>
-    <Route path="/calendar" element={<CalendarPage />} /><Route path="/family" element={<h1>Family page</h1>} />
+    <Route path="/calendar" element={<CalendarPage />} /><Route path="/settings" element={<h1>Settings page</h1>} />
   </Routes></MemoryRouter>)
 }
-const where = () => screen.getByTestId('where').textContent
+const where = () => new URLSearchParams(screen.getByTestId('where').textContent!)
+const heading = () => screen.getByRole('heading', { level: 1 })
+const panel = () => screen.getByRole('complementary', { name: 'Selected day' })
+const grid = () => screen.findByRole('grid', { name: 'Month calendar' })
+const dayButton = (date: string) => document.querySelector<HTMLButtonElement>(`[data-day="${date}"]`)!
+const cell = (date: string) => dayButton(date).closest('[role=gridcell]')!
+const range = (events: Appointment[] = []) => vi.spyOn(calendarApi, 'range').mockResolvedValue(events)
+const button = (name: string | RegExp, scope = screen as Pick<typeof screen, 'getByRole'>) => scope.getByRole('button', { name })
 
-it('keeps view, date, and member in the URL and restores them', async () => {
-  const range = vi.spyOn(calendarApi, 'range').mockResolvedValue([])
-  const first = renderAt('/calendar?view=agenda&date=2026-11-03&member=1')
-  expect(await screen.findByRole('heading', { name: "Anna's calendar" })).toBeInTheDocument()
-  expect(screen.getByRole('combobox', { name: 'View' })).toHaveValue('agenda')
-  expect(range).toHaveBeenCalledWith('2026-11-03', '2026-12-03', 1)
+it('opens on five weeks with the current one in the middle and today selected', async () => {
+  clock()
+  const load = range()
+  renderAt('/calendar')
+  await grid()
+  expect(load).toHaveBeenCalledWith('2026-09-28', '2026-11-02', undefined)
+  expect(heading()).toHaveTextContent('October 2026')
+  expect(button('Month')).toHaveAttribute('aria-pressed', 'true')
+  const rows = within(screen.getByRole('grid')).getAllByRole('row').slice(1)
+  expect(rows).toHaveLength(5)
+  expect(rows.map(row => row.classList.contains('compact'))).toEqual([true, true, false, false, false])
+  expect(within(rows[2]).getByRole('button', { name: /^Wednesday, 14 October 2026 \(today\), no appointments/ })).toBeInTheDocument()
+  expect(cell('2026-10-14')).toHaveAttribute('aria-current', 'date')
+  expect(cell('2026-10-14')).toHaveClass('day-today', 'selected')
+  expect(cell('2026-10-14')).toHaveTextContent('Today')
+  expect(cell('2026-10-13')).toHaveClass('day-past')
+  expect(cell('2026-10-15')).toHaveClass('day-coming')
+  expect(cell('2026-09-28')).toHaveTextContent('28Sep')
+  expect(cell('2026-11-01')).toHaveTextContent('1Nov')
+  expect(document.querySelectorAll('.selected')).toHaveLength(1)
+})
 
-  await userEvent.click(screen.getByRole('button', { name: 'Next period' }))
-  expect(where()).toContain('date=2026-12-03')
-  await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Show' }), '')
-  expect(await screen.findByRole('heading', { name: 'Family calendar' })).toBeInTheDocument()
-  expect(where()).not.toContain('member=')
-  await userEvent.click(screen.getByRole('button', { name: 'Today' }))
-  expect(where()).toMatch(/date=\d{4}-\d{2}-\d{2}/)
+it('keeps the week of the first of a month in the middle', async () => {
+  clock('2026-10-01T08:00:00Z')
+  const load = range()
+  renderAt('/calendar')
+  await grid()
+  expect(load).toHaveBeenCalledWith('2026-09-14', '2026-10-19', undefined)
+})
+
+it('selects a day without moving the grid and restores it from the URL', async () => {
+  clock()
+  const load = range()
+  const first = renderAt('/calendar')
+  await grid()
+  await userEvent.click(dayButton('2026-10-30'))
+  expect(where().get('date')).toBe('2026-10-30')
+  expect(where().get('at')).toBe('2026-10-14')
+  expect(cell('2026-10-30')).toHaveClass('selected')
+  expect(cell('2026-10-14')).not.toHaveClass('selected')
+  expect(cell('2026-10-14')).toHaveTextContent('Today')
+  expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
   first.unmount()
 
-  renderAt('/calendar?view=week&date=2026-11-12&member=2')
-  expect(await screen.findByRole('heading', { name: "Ben's calendar" })).toBeInTheDocument()
-  expect(screen.getByRole('combobox', { name: 'View' })).toHaveValue('week')
-  expect(screen.getByRole('combobox', { name: 'Show' })).toHaveValue('2')
-  expect(range).toHaveBeenLastCalledWith('2026-11-09', '2026-11-16', 2)
+  load.mockClear()
+  renderAt('/calendar?date=2026-10-30&at=2026-10-14')
+  await grid()
+  expect(load).toHaveBeenCalledWith('2026-09-28', '2026-11-02', undefined)
 })
 
-it('navigates months and weeks and switches views', async () => {
-  vi.spyOn(calendarApi, 'range').mockResolvedValue([])
-  renderAt('/calendar?view=month&date=2026-11-03')
-  await screen.findByRole('grid', { name: 'Month calendar' })
-  await userEvent.click(screen.getByRole('button', { name: 'Previous period' }))
-  expect(where()).toContain('date=2026-10-01')
-  await userEvent.selectOptions(screen.getByRole('combobox', { name: 'View' }), 'week')
-  expect(await screen.findByRole('group', { name: 'Week calendar' })).toBeInTheDocument()
-  expect(where()).toContain('view=week')
+it('centers the week of a link with a date alone, and Today returns', async () => {
+  clock()
+  const load = range()
+  renderAt('/calendar?date=2027-03-10')
+  await grid()
+  expect(load).toHaveBeenCalledWith('2027-02-22', '2027-03-29', undefined)
+  await userEvent.click(button('Today'))
+  await waitFor(() => expect(load).toHaveBeenLastCalledWith('2026-09-28', '2026-11-02', undefined))
+  expect(where().get('date')).toBeNull()
+  expect(where().get('at')).toBeNull()
 })
 
-it('shows the month grid with today marked, three chips, and a +N more control', async () => {
-  vi.useFakeTimers({ toFake: ['Date'] })
-  vi.setSystemTime(new Date('2026-11-12T10:00:00Z'))
-  const day = (id: number) => timed(id, `Task ${id}`, `2026-11-12T0${id}:00`, `2026-11-12T0${id}:30`)
-  vi.spyOn(calendarApi, 'range').mockResolvedValue([1, 2, 3, 4, 5].map(day))
-  renderAt('/calendar?view=month&date=2026-11-12')
-  const grid = await screen.findByRole('grid', { name: 'Month calendar' })
-  expect(within(grid).getAllByRole('columnheader')).toHaveLength(7)
-  expect(within(grid).getAllByRole('columnheader')[0]).toHaveTextContent('Monday')
-  const today = within(grid).getByRole('button', { name: /Add appointment on Thursday, 12 November 2026 \(today\)/ })
-  expect(today.closest('[role=gridcell]')).toHaveAttribute('aria-current', 'date')
-  expect(within(grid).getAllByRole('button', { name: /Task \d/ })).toHaveLength(3)
-
-  await userEvent.click(within(grid).getByRole('button', { name: /2 more appointments/ }))
-  const dialog = screen.getByRole('dialog')
-  expect(within(dialog).getAllByRole('button', { name: /Task \d/ })).toHaveLength(5)
+it('moves by month, week, and agenda period and keeps the view and member in the URL', async () => {
+  clock()
+  const load = range()
+  renderAt('/calendar?member=1')
+  await grid()
+  expect(button('Anna')).toHaveAttribute('aria-pressed', 'true')
+  await userEvent.click(button('Next period'))
+  await waitFor(() => expect(heading()).toHaveTextContent('November 2026'))
+  expect(where().get('member')).toBe('1')
+  await userEvent.click(button('Week'))
+  await waitFor(() => expect(screen.getByRole('group', { name: 'Week calendar' })).toBeInTheDocument())
+  expect(where().get('view')).toBe('week')
+  await userEvent.click(button('Today'))
+  await waitFor(() => expect(heading()).toHaveTextContent('12–18 October 2026'))
+  await userEvent.click(button('Agenda'))
+  await waitFor(() => expect(load).toHaveBeenLastCalledWith('2026-10-14', '2026-11-13', 1))
+  expect(heading()).toHaveTextContent('14 October – 12 November 2026')
+  await userEvent.click(button('Next period'))
+  expect(where().get('date')).toBe('2026-11-13')
+  await userEvent.click(button('Whole family'))
+  expect(where().get('member')).toBeNull()
+  expect(button('Whole family')).toHaveAttribute('aria-pressed', 'true')
 })
 
-it('navigates month days with the arrow keys and exposes accessible names', async () => {
-  vi.spyOn(calendarApi, 'range').mockResolvedValue([timed(1, 'Dentist', '2026-11-04T10:00', '2026-11-04T11:00', { participantIds: [1, 2] })])
-  renderAt('/calendar?view=month&date=2026-11-03')
-  await screen.findByRole('grid', { name: 'Month calendar' })
-  const start = screen.getByRole('button', { name: /Add appointment on Tuesday, 3 November 2026/ })
-  start.focus()
-  await userEvent.keyboard('{ArrowRight}')
-  expect(screen.getByRole('button', { name: /Add appointment on Wednesday, 4 November 2026/ })).toHaveFocus()
-  await userEvent.keyboard('{ArrowDown}')
-  expect(screen.getByRole('button', { name: /Add appointment on Wednesday, 11 November 2026/ })).toHaveFocus()
-  const chip = screen.getByRole('button', { name: 'Wednesday, 4 November 2026, 10:00, Dentist, with Anna and Ben' })
-  expect(chip).toHaveTextContent('10:00')
+it('moves focus with the arrow keys and the grid by week with Page Up, Page Down, and the wheel', async () => {
+  clock()
+  setViewport(1440)
+  const load = range()
+  renderAt('/calendar')
+  await grid()
+  dayButton('2026-10-14').focus()
+  await userEvent.keyboard('{ArrowRight}{ArrowDown}')
+  expect(dayButton('2026-10-22')).toHaveFocus()
+  expect(where().get('date')).toBeNull()
+
+  await userEvent.keyboard('{PageDown}')
+  await waitFor(() => expect(load).toHaveBeenLastCalledWith('2026-10-05', '2026-11-09', undefined))
+  await waitFor(() => expect(dayButton('2026-10-29')).toHaveFocus())
+  expect(where().get('at')).toBe('2026-10-21')
+  expect(where().get('date')).toBeNull()
+
+  fireEvent.wheel(screen.getByRole('grid'), { deltaY: -100 })
+  await waitFor(() => expect(where().get('at')).toBeNull())
+  expect(cell('2026-10-14')).toHaveClass('selected')
 })
 
-it('creates from an empty day with the filtered member preselected', async () => {
-  vi.spyOn(calendarApi, 'range').mockResolvedValue([])
-  const create = vi.spyOn(calendarApi, 'create').mockResolvedValue(timed(1, 'x', '2026-11-12T09:00', '2026-11-12T10:00'))
-  renderAt('/calendar?view=month&date=2026-11-03&member=2')
-  await screen.findByRole('grid', { name: 'Month calendar' })
-  const opener = screen.getByRole('button', { name: /Add appointment on Thursday, 12 November 2026/ })
-  await userEvent.click(opener)
-  const dialog = screen.getByRole('dialog', { name: 'New appointment' })
-  expect(within(dialog).getByLabelText('Start')).toHaveValue('2026-11-12T09:00')
-  expect(within(dialog).getByRole('checkbox', { name: /Ben/ })).toBeChecked()
-  expect(within(dialog).getByRole('checkbox', { name: /Anna/ })).not.toBeChecked()
-  await userEvent.type(within(dialog).getByRole('textbox', { name: 'Title' }), 'Football')
-  await userEvent.click(within(dialog).getByRole('button', { name: 'Save' }))
-  await waitFor(() => expect(create).toHaveBeenCalledWith(expect.objectContaining({
-    title: 'Football', participantIds: [2], startAt: '2026-11-12T08:00:00.000Z', endAt: '2026-11-12T09:00:00.000Z' })))
-  await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+it('leaves the wheel alone while the page itself scrolls', async () => {
+  clock()
+  setViewport(1440)
+  range()
+  renderAt('/calendar')
+  await grid()
+  vi.spyOn(document.documentElement, 'scrollHeight', 'get').mockReturnValue(2000)
+  fireEvent.wheel(screen.getByRole('grid'), { deltaY: 100 })
+  expect(where().get('at')).toBeNull()
 })
 
-it('shows the week view with an all-day row, 07:00 scroll position, side-by-side overlaps, and slot creation', async () => {
-  const allDay = timed(3, 'Holiday', '2026-11-03T00:00', '2026-11-03T00:00', { allDay: true, startAt: null, endAt: null, startDate: '2026-11-03', endDate: '2026-11-03' })
-  vi.spyOn(calendarApi, 'range').mockResolvedValue([
-    timed(1, 'Event 1', '2026-11-03T09:00', '2026-11-03T11:00'), timed(2, 'Event 2', '2026-11-03T09:30', '2026-11-03T10:30'), allDay])
-  const { container } = renderAt('/calendar?view=week&date=2026-11-03')
+it('shows bars once, three rows with the rest behind "+N more", and markers in compact weeks', async () => {
+  clock()
+  const busy = [1, 2, 3, 4, 5].map(id => timed(id, `Task ${id}`, `2026-10-15T0${id}:00`, `2026-10-15T0${id}:30`))
+  range([...busy, wholeDays(20, 'Holidays', '2026-10-19', '2026-10-21'),
+    timed(30, 'Judo', '2026-10-06T15:00', '2026-10-06T16:00', { participantIds: [3] }),
+    timed(31, 'Cinema', '2026-10-06T18:00', '2026-10-06T19:00', { participantIds: [1, 2] })])
+  renderAt('/calendar')
+  await grid()
+  expect(within(cell('2026-10-15') as HTMLElement).getAllByRole('button', { name: /Task/ })).toHaveLength(2)
+  expect(screen.getByRole('button', { name: /3 more appointments on Thursday, 15 October/ })).toHaveTextContent('+3 more')
+  expect(screen.getAllByRole('button', { name: /Holidays/ })).toHaveLength(1)
+  expect(cell('2026-10-19')).toContainElement(screen.getByRole('button', { name: /Holidays/ }))
+
+  expect(cell('2026-10-06')).toHaveTextContent('2 events')
+  expect(cell('2026-10-06').querySelectorAll('.marker')).toHaveLength(3)
+  expect(screen.queryByRole('button', { name: /Judo/ })).not.toBeInTheDocument()
+
+  await userEvent.click(button(/3 more appointments/))
+  expect(within(panel()).getAllByRole('button', { name: /Task/ })).toHaveLength(5)
+  await userEvent.click(dayButton('2026-10-06'))
+  expect(within(panel()).getByRole('button', { name: /Judo/ })).toBeInTheDocument()
+  expect(within(panel()).getByRole('button', { name: /Cinema/ })).toBeInTheDocument()
+})
+
+it('shows markers per member and the selected day below the month on narrow viewports', async () => {
+  clock()
+  setViewport(375)
+  range([timed(1, 'Dentist', '2026-10-14T09:30', '2026-10-14T10:15', { participantIds: [1, 2] })])
+  renderAt('/calendar')
+  await grid()
+  expect(dayButton('2026-10-14')).toHaveAccessibleName('Wednesday, 14 October 2026 (today), 1 appointment for Anna, Ben')
+  expect(cell('2026-10-14').querySelectorAll('.dot')).toHaveLength(2)
+  expect(within(screen.getByRole('grid')).queryByRole('button', { name: /Dentist/ })).not.toBeInTheDocument()
+  expect(within(panel()).getByRole('button', { name: /Dentist/ })).toBeInTheDocument()
+})
+
+it('shows one day of hours under a row of days in the week on narrow viewports', async () => {
+  clock()
+  setViewport(375)
+  range([timed(1, 'Friday film', '2026-10-16T18:00', '2026-10-16T19:00')])
+  renderAt('/calendar?view=week')
+  await screen.findByRole('group', { name: 'Week calendar' })
+  expect(screen.queryByRole('button', { name: /Friday film/ })).not.toBeInTheDocument()
+  expect(screen.queryByRole('complementary')).not.toBeInTheDocument()
+  await userEvent.click(button(/^Friday, 16 October/))
+  expect(button(/Friday film/)).toBeInTheDocument()
+})
+
+it('lays overlapping appointments side by side, scrolls to 07:00, marks now, and only selects from a slot', async () => {
+  clock()
+  range([timed(1, 'Event 1', '2026-10-14T09:00', '2026-10-14T11:00'), timed(2, 'Event 2', '2026-10-14T09:30', '2026-10-14T10:30'),
+    wholeDays(3, 'Holiday', '2026-10-13', '2026-10-13')])
+  const { container } = renderAt('/calendar?view=week')
   await screen.findByRole('group', { name: 'Week calendar' })
   expect(screen.getByRole('region', { name: /Hourly schedule/ }).scrollTop).toBe(7 * 62)
-  expect(within(screen.getByRole('row', { name: /All day/ })).getByRole('button', { name: /Holiday, All day|All day, Holiday/ })).toBeInTheDocument()
+  expect(within(screen.getByRole('row', { name: /All day/ })).getByRole('button', { name: /All day, Holiday/ })).toBeInTheDocument()
   expect([...container.querySelectorAll<HTMLElement>('.week-event-position')].map(node => node.style.width)).toEqual(['50%', '50%'])
-  await userEvent.click(screen.getByRole('button', { name: 'Add appointment on Wednesday, 4 November 2026 at 14:00' }))
-  expect(screen.getByLabelText('Start')).toHaveValue('2026-11-04T14:00')
+  expect(container.querySelectorAll('.now-line')).toHaveLength(1)
+  await userEvent.click(button('Select Thursday, 15 October 2026 at 14:00'))
+  expect(where().get('date')).toBe('2026-10-15')
+  expect(screen.queryByRole('textbox', { name: 'Title' })).not.toBeInTheDocument()
 })
 
-it('groups the agenda by day and is the default on narrow viewports', async () => {
-  Object.defineProperty(window, 'innerWidth', { value: 600, configurable: true })
-  vi.spyOn(calendarApi, 'range').mockResolvedValue([
-    timed(1, 'Piano', '2026-11-03T15:00', '2026-11-03T16:00'), timed(2, 'Choir', '2026-11-03T18:00', '2026-11-03T19:00'),
-    timed(3, 'Doctor', '2026-11-05T08:00', '2026-11-05T09:00')])
-  renderAt('/calendar?date=2026-11-03')
+it('lists an appointment over several days on each of them in the agenda', async () => {
+  clock()
+  range([wholeDays(1, 'Trip', '2026-10-19', '2026-10-23'), timed(2, 'Piano', '2026-10-14T15:00', '2026-10-14T16:00')])
+  renderAt('/calendar?view=agenda')
   const agenda = await screen.findByRole('list', { name: 'Agenda' })
-  expect(screen.getByRole('combobox', { name: 'View' })).toHaveValue('agenda')
   const days = within(agenda).getAllByRole('listitem')
-  expect(days).toHaveLength(2)
-  expect(within(days[0]).getAllByRole('button')).toHaveLength(2)
-  expect(within(days[1]).getByRole('button', { name: /Doctor/ })).toBeInTheDocument()
+  expect(days).toHaveLength(6)
+  expect(days[0]).toHaveTextContent('Now 13:10')
+  expect(within(agenda).getAllByRole('button', { name: /Trip, until 23 October/ })).toHaveLength(5)
+  expect(within(agenda).getAllByText(/Now /)).toHaveLength(1)
 })
 
-it('explains an empty period without treating it as an error and offers to add', async () => {
-  vi.spyOn(calendarApi, 'range').mockResolvedValue([])
-  renderAt('/calendar?view=month&date=2026-11-03')
-  expect(await screen.findByRole('heading', { name: 'No appointments in this period' })).toBeInTheDocument()
-  expect(screen.getByRole('grid', { name: 'Month calendar' })).toBeInTheDocument()
-  expect(screen.queryByRole('alert')).not.toBeInTheDocument()
-  await userEvent.click(screen.getByRole('button', { name: 'Add appointment' }))
-  expect(screen.getByRole('dialog', { name: 'New appointment' })).toBeInTheDocument()
+it('describes the selected day with its distance, the current time, and the wait for the next appointment', async () => {
+  clock()
+  range([timed(1, 'Dentist', '2026-10-14T09:30', '2026-10-14T10:15'), timed(2, 'School project', '2026-10-14T14:00', '2026-10-14T15:30'),
+    wholeDays(3, 'Ben in Hamburg', '2026-10-12', '2026-10-14')].map(item => ({ ...item,
+    startAt: item.startAt?.replace('+01:00', '+02:00') ?? null, endAt: item.endAt?.replace('+01:00', '+02:00') ?? null })))
+  renderAt('/calendar')
+  await grid()
+  const day = panel()
+  expect(day).toHaveTextContent('Today, 3 appointments')
+  expect(within(day).getByRole('heading', { name: 'Wed, 14 October' })).toBeInTheDocument()
+  const list = day.querySelector('.event-list')!
+  expect([...list.children].map(node => node.textContent)).toEqual([
+    expect.stringContaining('Ben in Hamburg'), expect.stringContaining('Dentist'), 'Now 13:10', expect.stringContaining('starts in 50 minutes')])
+  expect(list.children[0]).toHaveTextContent('All day, until today')
+  expect(list.children[1]).toHaveClass('over')
+
+  await userEvent.click(dayButton('2026-10-08'))
+  expect(panel()).toHaveTextContent('6 days ago')
+  await userEvent.click(dayButton('2026-10-18'))
+  expect(panel()).toHaveTextContent('In 4 days, no appointments')
+  expect(within(panel()).getByRole('heading', { name: 'Nothing planned' })).toBeInTheDocument()
+  expect(within(panel()).queryByRole('button', { name: /new|add/i })).not.toBeInTheDocument()
 })
 
-it('shows loading and a retryable error state', async () => {
-  const range = vi.spyOn(calendarApi, 'range').mockRejectedValueOnce(new Error('offline')).mockResolvedValue([])
+it('steps to the next day, also into a week that was not visible', async () => {
+  clock()
+  const load = range()
+  renderAt('/calendar?date=2026-11-01&at=2026-10-14')
+  await grid()
+  await userEvent.click(button('Next day'))
+  expect(where().get('date')).toBe('2026-11-02')
+  expect(where().get('at')).toBeNull()
+  await waitFor(() => expect(load).toHaveBeenLastCalledWith('2026-10-19', '2026-11-23', undefined))
+})
+
+it('moves today to Monday at midnight and follows with the calendar', async () => {
+  clock('2026-10-18T21:59:30Z')
+  const load = range()
+  renderAt('/calendar')
+  await grid()
+  expect(cell('2026-10-18')).toHaveAttribute('aria-current', 'date')
+  await act(() => vi.advanceTimersByTimeAsync(31000))
+  await waitFor(() => expect(cell('2026-10-19')).toHaveAttribute('aria-current', 'date'))
+  expect(cell('2026-10-19')).toHaveClass('selected')
+  expect(load).toHaveBeenLastCalledWith('2026-10-05', '2026-11-09', undefined)
+})
+
+it('keeps the previous calendar while loading and ignores a late answer', async () => {
+  clock()
+  const answers: ((events: Appointment[]) => void)[] = []
+  const load = vi.spyOn(calendarApi, 'range').mockResolvedValueOnce([timed(1, 'Piano', '2026-10-14T15:00', '2026-10-14T16:00')])
+    .mockImplementation(() => new Promise(resolve => { answers.push(resolve) }))
+  renderAt('/calendar')
+  await grid()
+  await userEvent.click(button('Next period'))
+  expect(screen.getByRole('status')).toHaveTextContent('Loading appointments')
+  expect(screen.getByRole('grid')).toBeInTheDocument()
+  expect(dayButton('2026-10-14')).toBeInTheDocument()
+  await waitFor(() => expect(load).toHaveBeenCalledTimes(2))
+  await userEvent.click(button('Next period'))
+  await waitFor(() => expect(answers.length).toBeGreaterThanOrEqual(2))
+  await act(async () => { answers.at(-1)!([]) })
+  await act(async () => { answers[0]([timed(9, 'Stale', '2026-11-11T10:00', '2026-11-11T11:00')]) })
+  expect(heading()).toHaveTextContent('December 2026')
+  expect(screen.queryByRole('button', { name: /Stale/ })).not.toBeInTheDocument()
+})
+
+it('shows loading, a retryable error, and an empty period without an add button', async () => {
+  const load = vi.spyOn(calendarApi, 'range').mockRejectedValueOnce(new Error('offline')).mockResolvedValue([])
   renderAt('/calendar?view=month&date=2026-11-03')
   expect(screen.getByRole('status')).toHaveTextContent('Loading appointments')
   expect(await screen.findByRole('alert')).toHaveTextContent('could not be loaded')
-  await userEvent.click(screen.getByRole('button', { name: 'Retry' }))
-  expect(await screen.findByRole('grid', { name: 'Month calendar' })).toBeInTheDocument()
-  expect(range).toHaveBeenCalledTimes(2)
+  await userEvent.click(button('Retry'))
+  await grid()
+  expect(screen.getByText('No appointments in this period.')).toBeInTheDocument()
+  expect(screen.queryByRole('button', { name: /add appointment/i })).not.toBeInTheDocument()
+  expect(load).toHaveBeenCalledTimes(2)
 })
 
-it('directs a family without members to add the first member', async () => {
+it('directs a family without members to add the first one in the settings', async () => {
   vi.mocked(familyApi.list).mockResolvedValue([])
-  vi.spyOn(calendarApi, 'range').mockResolvedValue([])
-  renderAt('/calendar?view=month&date=2026-11-03')
-  const notice = await screen.findByText(/Add a family member before planning/)
-  expect(notice).toBeInTheDocument()
-  expect(screen.getByRole('button', { name: 'New appointment' })).toBeDisabled()
-  await userEvent.click(screen.getByRole('link', { name: 'Go to Family' }))
-  expect(await screen.findByRole('heading', { name: 'Family page' })).toBeInTheDocument()
+  range()
+  renderAt('/calendar')
+  expect(await screen.findByText(/Add a family member before planning/)).toBeInTheDocument()
+  expect(button('New appointment')).toBeDisabled()
+  await userEvent.click(screen.getByRole('link', { name: 'Go to Settings' }))
+  expect(await screen.findByRole('heading', { name: 'Settings page' })).toBeInTheDocument()
 })
 
-it('shows details, validates the editor without sending a request, and returns focus', async () => {
-  vi.spyOn(calendarApi, 'range').mockResolvedValue([timed(1, 'Piano', '2026-11-03T15:00', '2026-11-03T16:00', { location: 'Music school', notes: 'Bring sheets' })])
-  const update = vi.spyOn(calendarApi, 'update')
-  renderAt('/calendar?view=agenda&date=2026-11-03')
-  const opener = await screen.findByRole('button', { name: /Piano/ })
-  await userEvent.click(opener)
-  const dialog = screen.getByRole('dialog', { name: 'Appointment details' })
-  expect(within(dialog).getByText('Music school')).toBeInTheDocument()
-  expect(within(dialog).getByText('Bring sheets')).toBeInTheDocument()
-  expect(within(dialog).getByText('Anna')).toBeInTheDocument()
-  await userEvent.click(within(dialog).getByRole('button', { name: 'Edit' }))
-  const editor = screen.getByRole('dialog', { name: 'Edit appointment' })
-  await userEvent.clear(within(editor).getByRole('textbox', { name: 'Title' }))
-  await userEvent.clear(within(editor).getByLabelText('End'))
-  await userEvent.type(within(editor).getByLabelText('End'), '2026-11-03T14:00')
-  await userEvent.click(within(editor).getByRole('checkbox', { name: /Anna/ }))
-  await userEvent.click(within(editor).getByRole('button', { name: 'Save' }))
-  expect(within(editor).getByText('Enter a title.')).toBeInTheDocument()
-  expect(within(editor).getByText('The end cannot be before the start.')).toBeInTheDocument()
-  expect(within(editor).getByText('Choose at least one participant.')).toBeInTheDocument()
-  expect(within(editor).getByRole('textbox', { name: 'Title' })).toBeInvalid()
-  expect(update).not.toHaveBeenCalled()
-  await userEvent.click(within(editor).getByRole('button', { name: 'Cancel' }))
-  await userEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Close' }))
-  await waitFor(() => expect(opener).toHaveFocus())
+it('starts a new appointment on the selected day, at the next full hour today and at 09:00 otherwise', async () => {
+  clock()
+  range()
+  renderAt('/calendar?member=2')
+  await grid()
+  await userEvent.click(button('New appointment'))
+  let dialog = screen.getByRole('dialog', { name: 'New appointment' })
+  expect(within(dialog).getByLabelText('Date')).toHaveValue('2026-10-14')
+  expect(within(dialog).getByLabelText('Start')).toHaveValue('14:00')
+  expect(within(dialog).getByLabelText('End')).toHaveValue('15:00')
+  expect(within(dialog).getByRole('checkbox', { name: /Ben/ })).toBeChecked()
+  await userEvent.click(button('Close', within(dialog)))
+
+  await userEvent.click(dayButton('2026-11-01'))
+  await userEvent.click(button('New appointment'))
+  dialog = screen.getByRole('dialog', { name: 'New appointment' })
+  expect(within(dialog).getByLabelText('Date')).toHaveValue('2026-11-01')
+  expect(within(dialog).getByLabelText('Start')).toHaveValue('09:00')
 })
 
-it('confirms deletion, refreshes the calendar, and moves focus to a sensible place', async () => {
-  const range = vi.spyOn(calendarApi, 'range').mockResolvedValueOnce([timed(1, 'Piano', '2026-11-03T15:00', '2026-11-03T16:00')]).mockResolvedValue([])
-  const remove = vi.spyOn(calendarApi, 'remove').mockResolvedValue({} as never)
-  renderAt('/calendar?view=agenda&date=2026-11-03')
-  await userEvent.click(await screen.findByRole('button', { name: /Piano/ }))
-  await userEvent.click(screen.getByRole('button', { name: 'Delete' }))
-  expect(remove).not.toHaveBeenCalled()
-  expect(screen.getByText(/This cannot be undone/)).toBeInTheDocument()
-  await userEvent.click(screen.getByRole('button', { name: 'Delete appointment' }))
-  await waitFor(() => expect(remove).toHaveBeenCalledWith(1, 3))
+it('keeps the length when the start moves and saves an appointment past midnight', async () => {
+  clock()
+  range()
+  const create = vi.spyOn(calendarApi, 'create').mockResolvedValue(series())
+  renderAt('/calendar?date=2026-11-12')
+  await grid()
+  await userEvent.click(button('New appointment'))
+  const dialog = screen.getByRole('dialog')
+  const start = within(dialog).getByLabelText('Start')
+  const end = within(dialog).getByLabelText('End')
+  fireEvent.change(end, { target: { value: '10:30' } })
+  fireEvent.change(start, { target: { value: '14:00' } })
+  expect(end).toHaveValue('15:30')
+
+  fireEvent.change(end, { target: { value: '17:00' } })
+  fireEvent.change(start, { target: { value: '22:00' } })
+  expect(within(dialog).getByLabelText('End date')).toHaveValue('2026-11-13')
+  fireEvent.change(end, { target: { value: '01:00' } })
+  await userEvent.type(within(dialog).getByRole('textbox', { name: 'Title' }), 'Night shift')
+  await userEvent.click(within(dialog).getByRole('checkbox', { name: /Anna/ }))
+  await userEvent.click(button('Save', within(dialog)))
+  await waitFor(() => expect(create).toHaveBeenCalledWith(expect.objectContaining({
+    startAt: '2026-11-12T21:00:00.000Z', endAt: '2026-11-13T00:00:00.000Z' })))
   await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
-  expect(range).toHaveBeenCalledTimes(2)
-  expect(screen.queryByRole('button', { name: /Piano/ })).not.toBeInTheDocument()
-  await waitFor(() => expect(screen.getByRole('heading', { name: 'Family calendar' })).toHaveFocus())
 })
 
-it('explains a conflict and reloads the changed appointment without leaving the calendar', async () => {
-  const stale = timed(1, 'Piano', '2026-11-03T15:00', '2026-11-03T16:00')
-  const fresh = timed(1, 'Piano lesson', '2026-11-03T15:00', '2026-11-03T16:00', { version: 4 })
-  vi.spyOn(calendarApi, 'range').mockResolvedValueOnce([stale]).mockResolvedValue([fresh])
-  vi.spyOn(calendarApi, 'update').mockRejectedValue(new AxiosError('conflict', '409', undefined, undefined, { status: 409 } as never))
-  renderAt('/calendar?view=agenda&date=2026-11-03&member=1')
-  await userEvent.click(await screen.findByRole('button', { name: /Piano/ }))
-  await userEvent.click(screen.getByRole('button', { name: 'Edit' }))
-  await userEvent.type(screen.getByRole('textbox', { name: 'Title' }), '!')
-  await userEvent.click(screen.getByRole('button', { name: 'Save' }))
-  expect(await screen.findByRole('alert')).toHaveTextContent('changed on another device')
-  await userEvent.click(screen.getByRole('button', { name: 'Reload appointment' }))
-  expect(await screen.findByRole('heading', { name: 'Piano lesson' })).toBeInTheDocument()
-  expect(where()).toContain('member=1')
+it('offers end date, repeat, location, and notes on demand and validates inline', async () => {
+  clock()
+  range()
+  const create = vi.spyOn(calendarApi, 'create')
+  renderAt('/calendar')
+  await grid()
+  await userEvent.click(button('New appointment'))
+  const dialog = screen.getByRole('dialog')
+  for (const name of ['Repeat', 'Location', 'Notes', 'End date']) expect(within(dialog).queryByLabelText(name)).not.toBeInTheDocument()
+  await userEvent.click(button('Add location', within(dialog)))
+  expect(within(dialog).getByLabelText('Location')).toHaveFocus()
+  await userEvent.click(button('Add end date', within(dialog)))
+  fireEvent.change(within(dialog).getByLabelText('End date'), { target: { value: '2026-10-13' } })
+  await userEvent.click(button('Add repeat', within(dialog)))
+  await userEvent.selectOptions(within(dialog).getByRole('combobox', { name: 'Repeat' }), 'WEEKLY')
+  await userEvent.click(within(dialog).getByRole('checkbox', { name: 'Wednesday' }))
+  await userEvent.clear(within(dialog).getByLabelText(/^Every/))
+  await userEvent.selectOptions(within(dialog).getByRole('combobox', { name: 'Ends' }), 'count')
+  await userEvent.clear(within(dialog).getByLabelText('Number of occurrences'))
+  await userEvent.click(button('Save', within(dialog)))
+  for (const text of ['Enter a title.', 'The end cannot be before the start.', 'Choose at least one participant.',
+    'Repeat every 1 to 99 times.', 'Choose at least one weekday.', 'Enter 1 to 730 occurrences.']) {
+    expect(within(dialog).getByText(text)).toBeInTheDocument()
+  }
+  expect(within(dialog).getByRole('textbox', { name: 'Title' })).toBeInvalid()
+  expect(create).not.toHaveBeenCalled()
 })
 
 it('creates a weekly repeat on two weekdays with an end date', async () => {
-  vi.spyOn(calendarApi, 'range').mockResolvedValue([])
+  range()
   const create = vi.spyOn(calendarApi, 'create').mockResolvedValue(series())
-  renderAt('/calendar?view=month&date=2026-11-03')
-  await screen.findByRole('grid', { name: 'Month calendar' })
-  await userEvent.click(screen.getByRole('button', { name: /Add appointment on Tuesday, 3 November 2026/ }))
+  renderAt('/calendar?date=2026-11-03')
+  await grid()
+  await userEvent.click(button('New appointment'))
   const dialog = screen.getByRole('dialog')
   await userEvent.type(within(dialog).getByRole('textbox', { name: 'Title' }), 'Swimming')
   await userEvent.click(within(dialog).getByRole('checkbox', { name: /Ben/ }))
-  await userEvent.selectOptions(within(dialog).getByRole('combobox', { name: 'Repeat' }), 'WEEKLY')
+  await userEvent.click(button('Add repeat', within(dialog)))
+  const repeat = within(dialog).getByRole('combobox', { name: 'Repeat' })
+  expect(within(repeat).getAllByRole('option').map(option => option.textContent)).toEqual(['Does not repeat', 'Daily', 'Weekly', 'Monthly', 'Yearly'])
+  await userEvent.selectOptions(repeat, 'WEEKLY')
   expect(within(dialog).getByRole('checkbox', { name: 'Tuesday' })).toBeChecked()
   await userEvent.click(within(dialog).getByRole('checkbox', { name: 'Thursday' }))
   await userEvent.selectOptions(within(dialog).getByRole('combobox', { name: 'Ends' }), 'until')
-  const last = within(dialog).getByLabelText('Last date')
-  await userEvent.clear(last)
-  await userEvent.type(last, '2026-12-17')
-  await userEvent.click(within(dialog).getByRole('button', { name: 'Save' }))
+  fireEvent.change(within(dialog).getByLabelText('Last date'), { target: { value: '2026-12-17' } })
+  await userEvent.click(button('Save', within(dialog)))
   await waitFor(() => expect(create).toHaveBeenCalledWith(expect.objectContaining({
     recurrence: { frequency: 'WEEKLY', interval: 1, weekdays: ['TUESDAY', 'THURSDAY'], until: '2026-12-17', count: null } })))
 })
 
-it('validates repeat rules inline', async () => {
-  vi.spyOn(calendarApi, 'range').mockResolvedValue([])
-  const create = vi.spyOn(calendarApi, 'create')
-  renderAt('/calendar?view=month&date=2026-11-03')
-  await screen.findByRole('grid', { name: 'Month calendar' })
-  await userEvent.click(screen.getByRole('button', { name: 'New appointment' }))
-  const dialog = screen.getByRole('dialog')
-  await userEvent.type(within(dialog).getByRole('textbox', { name: 'Title' }), 'X')
-  await userEvent.click(within(dialog).getByRole('checkbox', { name: /Anna/ }))
-  await userEvent.selectOptions(within(dialog).getByRole('combobox', { name: 'Repeat' }), 'WEEKLY')
-  await userEvent.click(within(dialog).getByRole('checkbox', { name: 'Tuesday' }))
-  await userEvent.clear(within(dialog).getByLabelText(/^Every/))
-  await userEvent.selectOptions(within(dialog).getByRole('combobox', { name: 'Ends' }), 'count')
-  await userEvent.clear(within(dialog).getByLabelText('Number of occurrences'))
-  await userEvent.click(within(dialog).getByRole('button', { name: 'Save' }))
-  expect(within(dialog).getByText('Repeat every 1 to 99 times.')).toBeInTheDocument()
-  expect(within(dialog).getByText('Choose at least one weekday.')).toBeInTheDocument()
-  expect(within(dialog).getByText('Enter 1 to 730 occurrences.')).toBeInTheDocument()
-  expect(create).not.toHaveBeenCalled()
-})
-
-async function openSeriesEditor() {
-  const occurrence = series({ occurrenceDate: '2026-11-17', startAt: '2026-11-17T16:00:00+01:00', endAt: '2026-11-17T17:00:00+01:00' })
-  vi.spyOn(calendarApi, 'range').mockResolvedValue([occurrence])
-  vi.spyOn(calendarApi, 'get').mockResolvedValue(series())
-  renderAt('/calendar?view=agenda&date=2026-11-03')
-  await userEvent.click(await screen.findByRole('button', { name: /Swimming/ }))
-  const dialog = screen.getByRole('dialog')
-  expect(within(dialog).getByText(/Repeats every week/)).toBeInTheDocument()
-  await waitFor(() => expect(within(dialog).getByRole('button', { name: 'Edit' })).toBeEnabled())
-  await userEvent.click(within(dialog).getByRole('button', { name: 'Edit' }))
-}
-
-it('marks occurrences with a repeat indicator in chips and lets the user cancel the scope choice', async () => {
-  const update = vi.spyOn(calendarApi, 'update')
-  await openSeriesEditor()
-  await userEvent.clear(screen.getByRole('textbox', { name: 'Title' }))
-  await userEvent.type(screen.getByRole('textbox', { name: 'Title' }), 'Swim training')
-  await userEvent.click(screen.getByRole('button', { name: 'Save' }))
-  expect(screen.getByText(/Which appointments should the change apply to/)).toBeInTheDocument()
-  expect(screen.getByRole('button', { name: 'This occurrence' })).toHaveFocus()
-  await userEvent.click(screen.getByRole('button', { name: 'Cancel' }))
-  expect(update).not.toHaveBeenCalled()
-  expect(screen.getByRole('textbox', { name: 'Title' })).toHaveValue('Swim training')
-})
-
-it('edits a single occurrence with the series version', async () => {
-  await openSeriesEditor()
-  const update = vi.spyOn(calendarApi, 'update').mockResolvedValue(series())
-  const start = screen.getByLabelText('Start')
-  await userEvent.clear(start)
-  await userEvent.type(start, '2026-11-17T17:00')
-  const end = screen.getByLabelText('End')
-  await userEvent.clear(end)
-  await userEvent.type(end, '2026-11-17T18:00')
-  await userEvent.click(screen.getByRole('button', { name: 'Save' }))
-  await userEvent.click(screen.getByRole('button', { name: 'This occurrence' }))
-  await waitFor(() => expect(update).toHaveBeenCalledWith(10, expect.objectContaining({
-    recurrence: null, version: 4, startAt: '2026-11-17T16:00:00.000Z', endAt: '2026-11-17T17:00:00.000Z' }), 'this', '2026-11-17'))
-})
-
-it('renames the whole series without moving its start', async () => {
-  await openSeriesEditor()
-  const update = vi.spyOn(calendarApi, 'update').mockResolvedValue(series())
-  await userEvent.clear(screen.getByRole('textbox', { name: 'Title' }))
-  await userEvent.type(screen.getByRole('textbox', { name: 'Title' }), 'Swim training')
-  await userEvent.click(screen.getByRole('button', { name: 'Save' }))
-  await userEvent.click(screen.getByRole('button', { name: 'All occurrences' }))
-  await waitFor(() => expect(update).toHaveBeenCalledWith(10, expect.objectContaining({
-    title: 'Swim training', startAt: '2026-11-03T15:00:00.000Z', endAt: '2026-11-03T16:00:00.000Z', version: 4,
-    recurrence: expect.objectContaining({ frequency: 'WEEKLY' }) }), 'all'))
-})
-
-it('warns before a schedule change resets individual changes and saves only after confirmation', async () => {
-  await openSeriesEditor()
-  const update = vi.spyOn(calendarApi, 'update').mockResolvedValue(series())
-  const start = screen.getByLabelText('Start')
-  await userEvent.clear(start)
-  await userEvent.type(start, '2026-11-17T15:00')
-  await userEvent.click(screen.getByRole('button', { name: 'Save' }))
-  await userEvent.click(screen.getByRole('button', { name: 'All occurrences' }))
-  expect(screen.getByRole('alert')).toHaveTextContent('resets individually changed or deleted occurrences')
-  expect(update).not.toHaveBeenCalled()
-  await userEvent.click(screen.getByRole('button', { name: 'Back to editing' }))
-  expect(update).not.toHaveBeenCalled()
-  await userEvent.click(screen.getByRole('button', { name: 'Save' }))
-  await userEvent.click(screen.getByRole('button', { name: 'All occurrences' }))
-  await userEvent.click(screen.getByRole('button', { name: 'Save and reset' }))
-  await waitFor(() => expect(update).toHaveBeenCalledWith(10, expect.objectContaining({ startAt: '2026-11-03T14:00:00.000Z' }), 'all'))
-})
-
-it('deletes one occurrence or the whole series after the user picks the scope', async () => {
-  const occurrence = series({ occurrenceDate: '2026-11-17' })
-  vi.spyOn(calendarApi, 'range').mockResolvedValue([occurrence])
-  vi.spyOn(calendarApi, 'get').mockResolvedValue(series())
-  const remove = vi.spyOn(calendarApi, 'remove').mockResolvedValue({} as never)
-  renderAt('/calendar?view=agenda&date=2026-11-03')
-  await userEvent.click(await screen.findByRole('button', { name: /Swimming/ }))
-  await waitFor(() => expect(screen.getByRole('button', { name: 'Delete' })).toBeEnabled())
-  await userEvent.click(screen.getByRole('button', { name: 'Delete' }))
-  await userEvent.click(screen.getByRole('button', { name: 'Cancel' }))
-  expect(remove).not.toHaveBeenCalled()
-  await userEvent.click(screen.getByRole('button', { name: 'Delete' }))
-  await userEvent.click(screen.getByRole('button', { name: 'Delete this occurrence' }))
-  await waitFor(() => expect(remove).toHaveBeenCalledWith(10, 4, 'this', '2026-11-17'))
-})
-
-it('shows the repeat selector options and keyboard-operable end choices', async () => {
-  vi.spyOn(calendarApi, 'range').mockResolvedValue([])
-  renderAt('/calendar?view=month&date=2026-11-03')
-  await screen.findByRole('grid', { name: 'Month calendar' })
-  await userEvent.click(screen.getByRole('button', { name: 'New appointment' }))
-  const repeat = screen.getByRole('combobox', { name: 'Repeat' })
-  expect(within(repeat).getAllByRole('option').map(option => option.textContent)).toEqual(['Does not repeat', 'Daily', 'Weekly', 'Monthly', 'Yearly'])
-  for (const frequency of ['DAILY', 'MONTHLY', 'YEARLY']) {
-    await userEvent.selectOptions(repeat, frequency)
-    expect(screen.queryByRole('group', { name: 'On days' })).not.toBeInTheDocument()
-    expect(screen.getByRole('combobox', { name: 'Ends' })).toHaveValue('never')
+/** Details and follow-up steps behave the same in the dialog and in the day panel. */
+describe.each([['dialog', 1024], ['panel', 1440]] as const)('in the %s', (container, width) => {
+  const flow = () => container === 'dialog' ? screen.getByRole('dialog') : panel()
+  beforeEach(() => setViewport(width))
+  const open = async (title: RegExp) => {
+    await userEvent.click((await screen.findAllByRole('button', { name: title }))[0])
+    expect(screen.queryByRole('dialog') !== null).toBe(container === 'dialog')
   }
-  await userEvent.selectOptions(repeat, 'WEEKLY')
-  expect(screen.getByRole('group', { name: 'On days' })).toBeInTheDocument()
-  screen.getByRole('checkbox', { name: 'Tuesday' }).focus()
-  await userEvent.keyboard('{Tab}')
-  await userEvent.keyboard(' ')
-  expect(screen.getByRole('checkbox', { name: 'Wednesday' })).toBeChecked()
+
+  it('shows details and returns focus to the appointment', async () => {
+    range([timed(1, 'Piano', '2026-11-03T15:00', '2026-11-03T16:00', { location: 'Music school', notes: 'Bring sheets' })])
+    renderAt('/calendar?date=2026-11-03')
+    await open(/Piano/)
+    for (const text of ['Music school', 'Bring sheets', 'Anna']) expect(within(flow()).getAllByText(text).length).toBeGreaterThan(0)
+    expect(screen.getByRole('grid')).toBeInTheDocument()
+    const opener = container === 'dialog' ? within(cell('2026-11-03') as HTMLElement).getByRole('button', { name: /Piano/ }) : null
+    await userEvent.click(button(container === 'dialog' ? 'Close' : 'Back', within(flow())))
+    await waitFor(() => expect(opener ?? within(panel()).getByRole('button', { name: /Piano/ })).toHaveFocus())
+  })
+
+  it('confirms deletion, refreshes, and moves focus to a sensible place', async () => {
+    const load = vi.spyOn(calendarApi, 'range').mockResolvedValueOnce([timed(1, 'Piano', '2026-11-03T15:00', '2026-11-03T16:00')]).mockResolvedValue([])
+    const remove = vi.spyOn(calendarApi, 'remove').mockResolvedValue({} as never)
+    renderAt('/calendar?date=2026-11-03')
+    await open(/Piano/)
+    await userEvent.click(button('Delete', within(flow())))
+    expect(screen.getByText(/This cannot be undone/)).toBeInTheDocument()
+    expect(remove).not.toHaveBeenCalled()
+    await userEvent.click(button('Delete appointment'))
+    await waitFor(() => expect(remove).toHaveBeenCalledWith(1, 3))
+    await waitFor(() => expect(screen.queryByRole('button', { name: /Piano/ })).not.toBeInTheDocument())
+    expect(load).toHaveBeenCalledTimes(2)
+    await waitFor(() => expect(document.activeElement).not.toBe(document.body))
+  })
+
+  it('explains a conflict and reloads the changed appointment', async () => {
+    const stale = timed(1, 'Piano', '2026-11-03T15:00', '2026-11-03T16:00')
+    vi.spyOn(calendarApi, 'range').mockResolvedValueOnce([stale]).mockResolvedValue([{ ...stale, title: 'Piano lesson', version: 4 }])
+    vi.spyOn(calendarApi, 'update').mockRejectedValue(new AxiosError('conflict', '409', undefined, undefined, { status: 409 } as never))
+    renderAt('/calendar?date=2026-11-03&member=1')
+    await open(/Piano/)
+    await userEvent.click(button('Edit', within(flow())))
+    await userEvent.type(screen.getByRole('textbox', { name: 'Title' }), '!')
+    await userEvent.click(button('Save'))
+    expect(await screen.findByRole('alert')).toHaveTextContent('changed on another device')
+    await userEvent.click(button('Reload appointment'))
+    expect(await within(flow()).findByRole('heading', { level: 2, name: 'Piano lesson' })).toBeInTheDocument()
+    expect(where().get('member')).toBe('1')
+  })
+
+  const openSeries = async () => {
+    const occurrence = series({ occurrenceDate: '2026-11-17', startAt: '2026-11-17T16:00:00+01:00', endAt: '2026-11-17T17:00:00+01:00' })
+    range([occurrence])
+    vi.spyOn(calendarApi, 'get').mockResolvedValue(series())
+    renderAt('/calendar?date=2026-11-17')
+    await open(/Swimming/)
+    expect(within(flow()).getByText(/Repeats every week/)).toBeInTheDocument()
+    await waitFor(() => expect(button('Edit', within(flow()))).toBeEnabled())
+  }
+  const edit = () => userEvent.click(button('Edit', within(flow())))
+  const retitle = async (title: string) => {
+    await userEvent.clear(screen.getByRole('textbox', { name: 'Title' }))
+    await userEvent.type(screen.getByRole('textbox', { name: 'Title' }), title)
+  }
+
+  it('lets the user cancel the scope choice and renames the whole series without moving it', async () => {
+    await openSeries()
+    const update = vi.spyOn(calendarApi, 'update').mockResolvedValue(series())
+    await edit()
+    await retitle('Swim training')
+    await userEvent.click(button('Save'))
+    expect(screen.getByText(/Which appointments should the change apply to/)).toBeInTheDocument()
+    expect(button('This occurrence')).toHaveFocus()
+    await userEvent.click(button('Cancel'))
+    expect(update).not.toHaveBeenCalled()
+    expect(screen.getByRole('textbox', { name: 'Title' })).toHaveValue('Swim training')
+    await userEvent.click(button('Save'))
+    await userEvent.click(button('All occurrences'))
+    await waitFor(() => expect(update).toHaveBeenCalledWith(10, expect.objectContaining({
+      title: 'Swim training', startAt: '2026-11-03T15:00:00.000Z', endAt: '2026-11-03T16:00:00.000Z', version: 4 }), 'all'))
+  })
+
+  it('edits one occurrence, and warns before a schedule change resets the series', async () => {
+    await openSeries()
+    const update = vi.spyOn(calendarApi, 'update').mockResolvedValue(series())
+    await edit()
+    fireEvent.change(screen.getByLabelText('Start'), { target: { value: '15:00' } })
+    await userEvent.click(button('Save'))
+    await userEvent.click(button('All occurrences'))
+    expect(screen.getByRole('alert')).toHaveTextContent('resets individually changed or deleted occurrences')
+    await userEvent.click(button('Back to editing'))
+    expect(update).not.toHaveBeenCalled()
+    await userEvent.click(button('Save'))
+    await userEvent.click(button('This occurrence'))
+    await waitFor(() => expect(update).toHaveBeenCalledWith(10, expect.objectContaining({
+      recurrence: null, version: 4, startAt: '2026-11-17T14:00:00.000Z', endAt: '2026-11-17T15:00:00.000Z' }), 'this', '2026-11-17'))
+  })
+
+  it('deletes one occurrence or the series after the user picks the scope', async () => {
+    await openSeries()
+    const remove = vi.spyOn(calendarApi, 'remove').mockResolvedValue({} as never)
+    await userEvent.click(button('Delete', within(flow())))
+    await userEvent.click(button('Cancel'))
+    expect(remove).not.toHaveBeenCalled()
+    await userEvent.click(button('Delete', within(flow())))
+    expect(button('Delete all occurrences')).toHaveTextContent('Delete all occurrences')
+    await userEvent.click(button('Delete this occurrence'))
+    await waitFor(() => expect(remove).toHaveBeenCalledWith(10, 4, 'this', '2026-11-17'))
+  })
+})
+
+it('selects the day an appointment was moved to after saving', async () => {
+  clock()
+  setViewport(1440)
+  const piano = timed(1, 'Piano', '2026-10-14T15:00', '2026-10-14T16:00')
+  vi.spyOn(calendarApi, 'range').mockResolvedValueOnce([piano]).mockResolvedValue([timed(1, 'Piano', '2026-10-16T15:00', '2026-10-16T16:00', { version: 4 })])
+  vi.spyOn(calendarApi, 'update').mockResolvedValue(piano)
+  renderAt('/calendar')
+  await userEvent.click((await screen.findAllByRole('button', { name: /Piano/ }))[0])
+  await userEvent.click(button('Edit', within(panel())))
+  expect(screen.getByRole('textbox', { name: 'Title' })).toHaveFocus()
+  fireEvent.change(screen.getByLabelText('Date'), { target: { value: '2026-10-16' } })
+  await userEvent.click(button('Save'))
+  await waitFor(() => expect(where().get('date')).toBe('2026-10-16'))
+  expect(within(panel()).getByRole('button', { name: /Piano/ })).toBeInTheDocument()
+})
+
+async function typeInPanel() {
+  clock()
+  setViewport(1440)
+  const load = range()
+  renderAt('/calendar')
+  await grid()
+  await userEvent.click(button('New appointment'))
+  expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+  await userEvent.type(screen.getByRole('textbox', { name: 'Title' }), 'Haircut')
+  return load
+}
+const title = () => screen.getByRole('textbox', { name: 'Title' })
+
+it('asks before another day, another new appointment, Escape, or Back replaces typed input', async () => {
+  await typeInPanel()
+  for (const leave of [
+    () => userEvent.click(dayButton('2026-10-16')),
+    () => userEvent.click(button('New appointment')),
+    () => userEvent.type(title(), '{Escape}'),
+    () => userEvent.click(button('Back')),
+  ]) {
+    await leave()
+    const question = screen.getByRole('dialog', { name: 'Discard changes?' })
+    await userEvent.click(button('Keep editing', within(question)))
+    expect(title()).toHaveValue('Haircut')
+  }
+  await userEvent.click(dayButton('2026-10-16'))
+  await userEvent.click(button('Discard changes'))
+  expect(screen.queryByRole('textbox', { name: 'Title' })).not.toBeInTheDocument()
+  expect(where().get('date')).toBe('2026-10-16')
+})
+
+it('keeps the editor while the period, view, filter, voice data, or shown date changes', async () => {
+  const load = await typeInPanel()
+  await userEvent.click(button('Next period'))
+  await waitFor(() => expect(heading()).toHaveTextContent('November 2026'))
+  await userEvent.click(button('Week'))
+  await userEvent.click(button('Anna'))
+  const before = load.mock.calls.length
+  act(() => announceDataChanged())
+  await waitFor(() => expect(load.mock.calls.length).toBeGreaterThan(before))
+  act(() => goTo('/calendar?date=2027-02-02'))
+  await waitFor(() => expect(heading()).toHaveTextContent('February 2027'))
+  expect(title()).toHaveValue('Haircut')
+  await userEvent.click(button('Cancel'))
+  expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+  expect(screen.queryByRole('textbox', { name: 'Title' })).not.toBeInTheDocument()
+})
+
+it('closes the day behind a button that fades out and stays reachable by keyboard', async () => {
+  clock()
+  setViewport(1440)
+  range()
+  renderAt('/calendar')
+  await grid()
+  const close = button('Close day')
+  expect(close).toHaveClass('faded')
+  fireEvent.pointerDown(within(panel()).getByRole('heading', { name: 'Wed, 14 October' }))
+  expect(close).not.toHaveClass('faded')
+  await act(() => vi.advanceTimersByTimeAsync(3100))
+  expect(close).toHaveClass('faded')
+
+  close.focus()
+  await userEvent.keyboard('{Enter}')
+  expect(where().get('day')).toBe('closed')
+  expect(within(panel()).getByRole('heading', { name: '13:10' })).toBeInTheDocument()
+  expect(document.querySelectorAll('.selected')).toHaveLength(0)
+  expect(dayButton('2026-10-14')).toHaveFocus()
+  await userEvent.click(dayButton('2026-10-16'))
+  expect(where().get('day')).toBeNull()
+  expect(panel()).toHaveTextContent('In 2 days')
+
+  within(panel()).getByRole('button', { name: 'Previous day' }).focus()
+  await userEvent.keyboard('{Escape}')
+  expect(where().get('day')).toBe('closed')
+  await userEvent.click(button('New appointment'))
+  expect(screen.getByLabelText('Date')).toHaveValue('2026-10-14')
+  expect(screen.queryByRole('button', { name: 'Close day' })).not.toBeInTheDocument()
+})
+
+it('starts the agenda with the day closed on wide viewports, and a date opens it', async () => {
+  clock()
+  setViewport(1440)
+  range([timed(1, 'Piano', '2026-10-16T15:00', '2026-10-16T16:00')])
+  renderAt('/calendar?view=agenda')
+  await screen.findByRole('list', { name: 'Agenda' })
+  expect(within(panel()).getByRole('heading', { name: '13:10' })).toBeInTheDocument()
+  await userEvent.click(button(/^Friday, 16 October 2026, 1 appointment/))
+  expect(within(panel()).getByRole('heading', { name: 'Fri, 16 October' })).toBeInTheDocument()
+})
+
+it('restores the selected day when the user goes back in the history', async () => {
+  clock()
+  range()
+  renderAt('/calendar')
+  await grid()
+  await userEvent.click(dayButton('2026-10-16'))
+  act(() => goTo(-1))
+  await waitFor(() => expect(cell('2026-10-14')).toHaveClass('selected'))
+  expect(cell('2026-10-16')).not.toHaveClass('selected')
+})
+
+it('opens, goes back, saves, and deletes in the day panel with the keyboard alone', async () => {
+  clock()
+  setViewport(1440)
+  const piano = timed(1, 'Piano', '2026-10-14T15:00', '2026-10-14T16:00')
+  vi.spyOn(calendarApi, 'range').mockResolvedValue([piano])
+  const update = vi.spyOn(calendarApi, 'update').mockResolvedValue(piano)
+  const remove = vi.spyOn(calendarApi, 'remove').mockResolvedValue({} as never)
+  renderAt('/calendar')
+  await grid()
+  const row = () => within(panel()).getByRole('button', { name: /Piano/ })
+  const press = async (element: HTMLElement) => { element.focus(); await userEvent.keyboard('{Enter}') }
+
+  await press(row())
+  expect(screen.queryByRole('button', { name: 'Close day' })).not.toBeInTheDocument()
+  await press(button('Back', within(panel())))
+  await waitFor(() => expect(row()).toHaveFocus())
+
+  await userEvent.keyboard('{Enter}')
+  await press(button('Edit', within(panel())))
+  expect(screen.getByRole('textbox', { name: 'Title' })).toHaveFocus()
+  expect(screen.queryByRole('button', { name: 'Close day' })).not.toBeInTheDocument()
+  await userEvent.keyboard('!{Enter}')
+  await waitFor(() => expect(update).toHaveBeenCalled())
+  await waitFor(() => expect(row()).toBeInTheDocument())
+  expect(panel()).toContainElement(document.activeElement as HTMLElement)
+
+  await press(row())
+  await press(button('Delete', within(panel())))
+  await press(button('Delete appointment'))
+  await waitFor(() => expect(remove).toHaveBeenCalledWith(1, 3))
+  await waitFor(() => expect(panel()).toContainElement(document.activeElement as HTMLElement))
+})
+
+it('paints the days of every view in the family\'s colors', async () => {
+  clock()
+  range()
+  const account = { email: 'family@example.com', timeZone: 'Europe/Berlin', weatherPlace: null,
+    dayColors: { past: 'gray', today: 'teal', coming: 'white', selected: 'rose' } }
+  for (const view of ['month', 'week', 'agenda']) {
+    const page = render(<MemoryRouter initialEntries={[`/calendar?view=${view}`]}>
+      <AccountContext.Provider value={{ account, setAccount: () => undefined, reload: async () => undefined }}>
+        <CalendarPage /></AccountContext.Provider></MemoryRouter>)
+    const style = page.container.querySelector<HTMLElement>('.calendar-page')!.style
+    expect(style.getPropertyValue('--day-today')).toBe('#e1eae7')
+    expect(style.getPropertyValue('--today-accent')).toBe('#116653')
+    expect(style.getPropertyValue('--selected-frame')).toBe('#a53059')
+    page.unmount()
+  }
 })

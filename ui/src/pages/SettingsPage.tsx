@@ -1,0 +1,14 @@
+import { useEffect } from 'react'
+import { useAccount } from '../account/context'
+import { DayColorsSection } from '../settings/DayColorsSection'
+import { FamilySection } from '../settings/FamilySection'
+import { PlaceSection } from '../settings/PlaceSection'
+
+export function SettingsPage() {
+  const { reload } = useAccount()
+  useEffect(() => { void reload() }, [reload])
+  return <>
+    <header className="page-heading"><h1>Settings</h1></header>
+    <div className="settings-grid"><FamilySection /><div><PlaceSection /><DayColorsSection /></div></div>
+  </>
+}
