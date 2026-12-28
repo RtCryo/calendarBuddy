@@ -1,0 +1,716 @@
+[
+  {
+    "name": "a new title keeps the series start",
+    "series": {
+      "title": "Swim",
+      "location": "Pool",
+      "notes": "",
+      "allDay": false,
+      "startAt": "2026-11-03T17:00",
+      "endAt": "2026-11-03T18:00",
+      "startDate": null,
+      "endDate": null,
+      "participantIds": [
+        1
+      ],
+      "recurrence": {
+        "frequency": "WEEKLY",
+        "interval": 1,
+        "weekdays": [
+          "TUESDAY"
+        ],
+        "until": null,
+        "count": 4
+      }
+    },
+    "original": {
+      "title": "Swim",
+      "location": "Pool",
+      "notes": "",
+      "allDay": false,
+      "startAt": "2026-11-17T17:00",
+      "endAt": "2026-11-17T18:00",
+      "startDate": null,
+      "endDate": null,
+      "participantIds": [
+        1
+      ],
+      "recurrence": {
+        "frequency": "WEEKLY",
+        "interval": 1,
+        "weekdays": [
+          "TUESDAY"
+        ],
+        "until": null,
+        "count": 4
+      }
+    },
+    "draft": {
+      "title": "Dive",
+      "location": "Pool",
+      "notes": "",
+      "allDay": false,
+      "startAt": "2026-11-17T17:00",
+      "endAt": "2026-11-17T18:00",
+      "startDate": null,
+      "endDate": null,
+      "participantIds": [
+        1
+      ],
+      "recurrence": {
+        "frequency": "WEEKLY",
+        "interval": 1,
+        "weekdays": [
+          "TUESDAY"
+        ],
+        "until": null,
+        "count": 4
+      }
+    },
+    "expected": {
+      "title": "Dive",
+      "location": "Pool",
+      "notes": "",
+      "allDay": false,
+      "startAt": "2026-11-03T17:00",
+      "endAt": "2026-11-03T18:00",
+      "startDate": null,
+      "endDate": null,
+      "participantIds": [
+        1
+      ],
+      "recurrence": {
+        "frequency": "WEEKLY",
+        "interval": 1,
+        "weekdays": [
+          "TUESDAY"
+        ],
+        "until": null,
+        "count": 4
+      }
+    }
+  },
+  {
+    "name": "a later time shifts the series start and end",
+    "series": {
+      "title": "Swim",
+      "location": "Pool",
+      "notes": "",
+      "allDay": false,
+      "startAt": "2026-11-03T17:00",
+      "endAt": "2026-11-03T18:00",
+      "startDate": null,
+      "endDate": null,
+      "participantIds": [
+        1
+      ],
+      "recurrence": {
+        "frequency": "WEEKLY",
+        "interval": 1,
+        "weekdays": [
+          "TUESDAY"
+        ],
+        "until": null,
+        "count": 4
+      }
+    },
+    "original": {
+      "title": "Swim",
+      "location": "Pool",
+      "notes": "",
+      "allDay": false,
+      "startAt": "2026-11-17T17:00",
+      "endAt": "2026-11-17T18:00",
+      "startDate": null,
+      "endDate": null,
+      "participantIds": [
+        1
+      ],
+      "recurrence": {
+        "frequency": "WEEKLY",
+        "interval": 1,
+        "weekdays": [
+          "TUESDAY"
+        ],
+        "until": null,
+        "count": 4
+      }
+    },
+    "draft": {
+      "title": "Swim",
+      "location": "Pool",
+      "notes": "",
+      "allDay": false,
+      "startAt": "2026-11-17T18:30",
+      "endAt": "2026-11-17T19:45",
+      "startDate": null,
+      "endDate": null,
+      "participantIds": [
+        1
+      ],
+      "recurrence": {
+        "frequency": "WEEKLY",
+        "interval": 1,
+        "weekdays": [
+          "TUESDAY"
+        ],
+        "until": null,
+        "count": 4
+      }
+    },
+    "expected": {
+      "title": "Swim",
+      "location": "Pool",
+      "notes": "",
+      "allDay": false,
+      "startAt": "2026-11-03T18:30",
+      "endAt": "2026-11-03T19:45",
+      "startDate": null,
+      "endDate": null,
+      "participantIds": [
+        1
+      ],
+      "recurrence": {
+        "frequency": "WEEKLY",
+        "interval": 1,
+        "weekdays": [
+          "TUESDAY"
+        ],
+        "until": null,
+        "count": 4
+      }
+    }
+  },
+  {
+    "name": "moving an occurrence to another day moves the series by as many days",
+    "series": {
+      "title": "Swim",
+      "location": "Pool",
+      "notes": "",
+      "allDay": false,
+      "startAt": "2026-11-03T17:00",
+      "endAt": "2026-11-03T18:00",
+      "startDate": null,
+      "endDate": null,
+      "participantIds": [
+        1
+      ],
+      "recurrence": {
+        "frequency": "WEEKLY",
+        "interval": 1,
+        "weekdays": [
+          "TUESDAY"
+        ],
+        "until": null,
+        "count": 4
+      }
+    },
+    "original": {
+      "title": "Swim",
+      "location": "Pool",
+      "notes": "",
+      "allDay": false,
+      "startAt": "2026-11-17T17:00",
+      "endAt": "2026-11-17T18:00",
+      "startDate": null,
+      "endDate": null,
+      "participantIds": [
+        1
+      ],
+      "recurrence": {
+        "frequency": "WEEKLY",
+        "interval": 1,
+        "weekdays": [
+          "TUESDAY"
+        ],
+        "until": null,
+        "count": 4
+      }
+    },
+    "draft": {
+      "title": "Swim",
+      "location": "Pool",
+      "notes": "",
+      "allDay": false,
+      "startAt": "2026-11-18T17:00",
+      "endAt": "2026-11-18T18:00",
+      "startDate": null,
+      "endDate": null,
+      "participantIds": [
+        1
+      ],
+      "recurrence": {
+        "frequency": "WEEKLY",
+        "interval": 1,
+        "weekdays": [
+          "WEDNESDAY"
+        ],
+        "until": null,
+        "count": 4
+      }
+    },
+    "expected": {
+      "title": "Swim",
+      "location": "Pool",
+      "notes": "",
+      "allDay": false,
+      "startAt": "2026-11-04T17:00",
+      "endAt": "2026-11-04T18:00",
+      "startDate": null,
+      "endDate": null,
+      "participantIds": [
+        1
+      ],
+      "recurrence": {
+        "frequency": "WEEKLY",
+        "interval": 1,
+        "weekdays": [
+          "WEDNESDAY"
+        ],
+        "until": null,
+        "count": 4
+      }
+    }
+  },
+  {
+    "name": "an individually moved occurrence does not move the series",
+    "series": {
+      "title": "Swim",
+      "location": "Pool",
+      "notes": "",
+      "allDay": false,
+      "startAt": "2026-11-03T17:00",
+      "endAt": "2026-11-03T18:00",
+      "startDate": null,
+      "endDate": null,
+      "participantIds": [
+        1
+      ],
+      "recurrence": {
+        "frequency": "WEEKLY",
+        "interval": 1,
+        "weekdays": [
+          "TUESDAY"
+        ],
+        "until": null,
+        "count": 4
+      }
+    },
+    "original": {
+      "title": "Swim",
+      "location": "Pool",
+      "notes": "",
+      "allDay": false,
+      "startAt": "2026-11-18T09:00",
+      "endAt": "2026-11-18T10:00",
+      "startDate": null,
+      "endDate": null,
+      "participantIds": [
+        1
+      ],
+      "recurrence": {
+        "frequency": "WEEKLY",
+        "interval": 1,
+        "weekdays": [
+          "TUESDAY"
+        ],
+        "until": null,
+        "count": 4
+      }
+    },
+    "draft": {
+      "title": "Dive",
+      "location": "Pool",
+      "notes": "",
+      "allDay": false,
+      "startAt": "2026-11-18T09:00",
+      "endAt": "2026-11-18T10:00",
+      "startDate": null,
+      "endDate": null,
+      "participantIds": [
+        1
+      ],
+      "recurrence": {
+        "frequency": "WEEKLY",
+        "interval": 1,
+        "weekdays": [
+          "TUESDAY"
+        ],
+        "until": null,
+        "count": 4
+      }
+    },
+    "expected": {
+      "title": "Dive",
+      "location": "Pool",
+      "notes": "",
+      "allDay": false,
+      "startAt": "2026-11-03T17:00",
+      "endAt": "2026-11-03T18:00",
+      "startDate": null,
+      "endDate": null,
+      "participantIds": [
+        1
+      ],
+      "recurrence": {
+        "frequency": "WEEKLY",
+        "interval": 1,
+        "weekdays": [
+          "TUESDAY"
+        ],
+        "until": null,
+        "count": 4
+      }
+    }
+  },
+  {
+    "name": "switching to all day starts at the series date",
+    "series": {
+      "title": "Swim",
+      "location": "Pool",
+      "notes": "",
+      "allDay": false,
+      "startAt": "2026-11-03T17:00",
+      "endAt": "2026-11-03T18:00",
+      "startDate": null,
+      "endDate": null,
+      "participantIds": [
+        1
+      ],
+      "recurrence": {
+        "frequency": "WEEKLY",
+        "interval": 1,
+        "weekdays": [
+          "TUESDAY"
+        ],
+        "until": null,
+        "count": 4
+      }
+    },
+    "original": {
+      "title": "Swim",
+      "location": "Pool",
+      "notes": "",
+      "allDay": false,
+      "startAt": "2026-11-17T17:00",
+      "endAt": "2026-11-17T18:00",
+      "startDate": null,
+      "endDate": null,
+      "participantIds": [
+        1
+      ],
+      "recurrence": {
+        "frequency": "WEEKLY",
+        "interval": 1,
+        "weekdays": [
+          "TUESDAY"
+        ],
+        "until": null,
+        "count": 4
+      }
+    },
+    "draft": {
+      "title": "Swim",
+      "location": "Pool",
+      "notes": "",
+      "allDay": true,
+      "startAt": null,
+      "endAt": null,
+      "startDate": "2026-11-17",
+      "endDate": "2026-11-18",
+      "participantIds": [
+        1
+      ],
+      "recurrence": {
+        "frequency": "WEEKLY",
+        "interval": 1,
+        "weekdays": [
+          "TUESDAY"
+        ],
+        "until": null,
+        "count": 4
+      }
+    },
+    "expected": {
+      "title": "Swim",
+      "location": "Pool",
+      "notes": "",
+      "allDay": true,
+      "startAt": null,
+      "endAt": null,
+      "startDate": "2026-11-03",
+      "endDate": "2026-11-04",
+      "participantIds": [
+        1
+      ],
+      "recurrence": {
+        "frequency": "WEEKLY",
+        "interval": 1,
+        "weekdays": [
+          "TUESDAY"
+        ],
+        "until": null,
+        "count": 4
+      }
+    }
+  },
+  {
+    "name": "switching to a time starts at the series date",
+    "series": {
+      "title": "Camp",
+      "location": "",
+      "notes": "",
+      "allDay": true,
+      "startAt": null,
+      "endAt": null,
+      "startDate": "2026-11-03",
+      "endDate": "2026-11-04",
+      "participantIds": [
+        1
+      ],
+      "recurrence": {
+        "frequency": "WEEKLY",
+        "interval": 1,
+        "weekdays": [
+          "TUESDAY"
+        ],
+        "until": null,
+        "count": 4
+      }
+    },
+    "original": {
+      "title": "Camp",
+      "location": "",
+      "notes": "",
+      "allDay": true,
+      "startAt": null,
+      "endAt": null,
+      "startDate": "2026-11-17",
+      "endDate": "2026-11-18",
+      "participantIds": [
+        1
+      ],
+      "recurrence": {
+        "frequency": "WEEKLY",
+        "interval": 1,
+        "weekdays": [
+          "TUESDAY"
+        ],
+        "until": null,
+        "count": 4
+      }
+    },
+    "draft": {
+      "title": "Camp",
+      "location": "",
+      "notes": "",
+      "allDay": false,
+      "startAt": "2026-11-17T09:00",
+      "endAt": "2026-11-18T10:00",
+      "startDate": null,
+      "endDate": null,
+      "participantIds": [
+        1
+      ],
+      "recurrence": {
+        "frequency": "WEEKLY",
+        "interval": 1,
+        "weekdays": [
+          "TUESDAY"
+        ],
+        "until": null,
+        "count": 4
+      }
+    },
+    "expected": {
+      "title": "Camp",
+      "location": "",
+      "notes": "",
+      "allDay": false,
+      "startAt": "2026-11-03T09:00",
+      "endAt": "2026-11-04T10:00",
+      "startDate": null,
+      "endDate": null,
+      "participantIds": [
+        1
+      ],
+      "recurrence": {
+        "frequency": "WEEKLY",
+        "interval": 1,
+        "weekdays": [
+          "TUESDAY"
+        ],
+        "until": null,
+        "count": 4
+      }
+    }
+  },
+  {
+    "name": "all-day dates shift by the changed days",
+    "series": {
+      "title": "Camp",
+      "location": "",
+      "notes": "",
+      "allDay": true,
+      "startAt": null,
+      "endAt": null,
+      "startDate": "2026-11-03",
+      "endDate": "2026-11-04",
+      "participantIds": [
+        1
+      ],
+      "recurrence": {
+        "frequency": "WEEKLY",
+        "interval": 1,
+        "weekdays": [
+          "TUESDAY"
+        ],
+        "until": null,
+        "count": 4
+      }
+    },
+    "original": {
+      "title": "Camp",
+      "location": "",
+      "notes": "",
+      "allDay": true,
+      "startAt": null,
+      "endAt": null,
+      "startDate": "2026-11-17",
+      "endDate": "2026-11-18",
+      "participantIds": [
+        1
+      ],
+      "recurrence": {
+        "frequency": "WEEKLY",
+        "interval": 1,
+        "weekdays": [
+          "TUESDAY"
+        ],
+        "until": null,
+        "count": 4
+      }
+    },
+    "draft": {
+      "title": "Camp",
+      "location": "",
+      "notes": "",
+      "allDay": true,
+      "startAt": null,
+      "endAt": null,
+      "startDate": "2026-11-18",
+      "endDate": "2026-11-20",
+      "participantIds": [
+        1
+      ],
+      "recurrence": {
+        "frequency": "WEEKLY",
+        "interval": 1,
+        "weekdays": [
+          "TUESDAY"
+        ],
+        "until": null,
+        "count": 4
+      }
+    },
+    "expected": {
+      "title": "Camp",
+      "location": "",
+      "notes": "",
+      "allDay": true,
+      "startAt": null,
+      "endAt": null,
+      "startDate": "2026-11-04",
+      "endDate": "2026-11-06",
+      "participantIds": [
+        1
+      ],
+      "recurrence": {
+        "frequency": "WEEKLY",
+        "interval": 1,
+        "weekdays": [
+          "TUESDAY"
+        ],
+        "until": null,
+        "count": 4
+      }
+    }
+  },
+  {
+    "name": "participants and the repeat rule come from the edit",
+    "series": {
+      "title": "Swim",
+      "location": "Pool",
+      "notes": "",
+      "allDay": false,
+      "startAt": "2026-11-03T17:00",
+      "endAt": "2026-11-03T18:00",
+      "startDate": null,
+      "endDate": null,
+      "participantIds": [
+        1
+      ],
+      "recurrence": {
+        "frequency": "WEEKLY",
+        "interval": 1,
+        "weekdays": [
+          "TUESDAY"
+        ],
+        "until": null,
+        "count": 4
+      }
+    },
+    "original": {
+      "title": "Swim",
+      "location": "Pool",
+      "notes": "",
+      "allDay": false,
+      "startAt": "2026-11-17T17:00",
+      "endAt": "2026-11-17T18:00",
+      "startDate": null,
+      "endDate": null,
+      "participantIds": [
+        1
+      ],
+      "recurrence": {
+        "frequency": "WEEKLY",
+        "interval": 1,
+        "weekdays": [
+          "TUESDAY"
+        ],
+        "until": null,
+        "count": 4
+      }
+    },
+    "draft": {
+      "title": "Swim",
+      "location": "Pool",
+      "notes": "",
+      "allDay": false,
+      "startAt": "2026-11-17T17:00",
+      "endAt": "2026-11-17T18:00",
+      "startDate": null,
+      "endDate": null,
+      "participantIds": [
+        1,
+        2
+      ],
+      "recurrence": null
+    },
+    "expected": {
+      "title": "Swim",
+      "location": "Pool",
+      "notes": "",
+      "allDay": false,
+      "startAt": "2026-11-03T17:00",
+      "endAt": "2026-11-03T18:00",
+      "startDate": null,
+      "endDate": null,
+      "participantIds": [
+        1,
+        2
+      ],
+      "recurrence": null
+    }
+  }
+]

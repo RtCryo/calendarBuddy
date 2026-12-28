@@ -11,6 +11,13 @@ spring:
     open-in-view: false
   liquibase:
     change-log: classpath:/db/changelog/db.changelog-master.xml
+  # The MCP endpoint at /mcp for voiceBuddy (root capability homebuddy-voice). It sits behind the
+  # same token check as the REST API; the UI proxy does not forward it.
+  ai:
+    mcp:
+      server:
+        protocol: STATELESS
+        name: calendarbuddy
 server:
   port: 8080
 management:

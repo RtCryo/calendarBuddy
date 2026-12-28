@@ -10,6 +10,9 @@
 # - calendarbuddy-metrics (internal, created by the root bootstrap): the central Prometheus scrapes
 #   calendar-api, and calendar-api sends traces to the central collector.
 # - homebuddy-edge (created by the root bootstrap): the UI is served by the central Traefik.
+# - calendarbuddy-voice (internal, created by the root bootstrap): voiceBuddy calls calendar-api's
+#   MCP endpoint as calendarbuddy-calendar-api.
+# - voicebuddy-embed (internal, created by the root bootstrap): the UI proxies /voice/ to voiceBuddy.
 #
 # Nothing is published on a host port, in any mode. Local builds come from the root build mode
 # (`scripts/homebuddy.sh up --build`).
@@ -92,6 +95,7 @@ services:
       calendarbuddy-backend: {}
       calendarbuddy-identity: {}
       calendarbuddy-metrics: {}
+      calendarbuddy-voice: {}
 
   calendarbuddy-ui:
     <<: *hardening
@@ -110,6 +114,7 @@ services:
     networks:
       homebuddy-edge: {}
       calendarbuddy-identity: {}
+      voicebuddy-embed: {}
     healthcheck:
       test: ["CMD", "wget", "-q", "--spider", "http://127.0.0.1:8080/"]
       interval: 30s
@@ -132,3 +137,9 @@ networks:
   calendarbuddy-metrics:
     external: true
     name: calendarbuddy-metrics
+  calendarbuddy-voice:
+    external: true
+    name: calendarbuddy-voice
+  voicebuddy-embed:
+    external: true
+    name: voicebuddy-embed

@@ -37,10 +37,12 @@ jobs:
           filters: |
             calendar-api:
               - 'calendar-api/**'
+              - 'shared/**'
               - '.github/workflows/ci.yml'
               - 'release-please-config.json'
             ui:
               - 'ui/**'
+              - 'shared/**'
               - '.github/workflows/ci.yml'
               - 'release-please-config.json'
             compose:

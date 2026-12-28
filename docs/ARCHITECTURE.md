@@ -6,7 +6,17 @@ authBuddy issues homeBuddy account tokens. The UI proxies `/api/auth/` to authBu
 
 One account represents one family. Its members and appointments are private to that account, and every session of the account may edit them. PostgreSQL owns account projections, members, appointments, participants, recurrence rules, and exceptions. No calendar data is shared with finanzBuddy.
 
-No container publishes a host port. The UI is served by the central edge at `https://calendar.<HOMEBUDDY_DOMAIN>` on the external `homebuddy-edge` network, and it joins `calendarbuddy-identity` as well.
+No container publishes a host port. The UI is served by the central edge at `https://calendar.<HOMEBUDDY_DOMAIN>` on the external `homebuddy-edge` network, and it joins `calendarbuddy-identity` as well. For voice control the API also joins `calendarbuddy-voice` and the UI `voicebuddy-embed`, both internal and shared with voiceBuddy.
+
+## Voice control
+
+calendarBuddy follows the root capability [`homebuddy-voice`](https://github.com/RtCryo/homeBuddy/blob/main/openspec/specs/homebuddy-voice/spec.md). The change that added it is [add-calendar-voice-control](../openspec/changes/archive/2026-12-28-add-calendar-voice-control/proposal.md).
+
+- **Widget.** Signed-in pages load `/voice/widget.js`, which the UI's nginx proxies to `voicebuddy-app:8080`, and register `<homebuddy-voice>` as the product `calendarbuddy` (`ui/src/voice/`). The assistant can move the calendar with the page action `show_calendar`; after a voice change the open page reloads its data without closing dialogs. Without voiceBuddy the script does not load and the pages work unchanged.
+- **Tools.** `calendar-api` serves a stateless MCP endpoint at `/mcp` (Spring AI, package `mcp`) behind the same token check as the REST API; the UI proxy does not forward it. The tools call the same services, so rules, errors, account isolation, and metrics match the REST API. Parameter schemas are written by hand and reject unknown properties.
+- **Confirmation.** Every changing tool declares `_meta["homebuddy/confirmation"]`. Series changes, deletions, and member removal name a preview tool; its bound arguments carry the record versions, or for a member removal the counts of affected appointments, so nothing else than what was shown is changed.
+- **Local times.** Tools take and return `YYYY-MM-DDTHH:mm` in the account's time zone. A time skipped by daylight saving is rejected; a repeated one means the earlier instant.
+- **Series changes.** `SeriesEdit.java` applies a change of one occurrence to the series like `ui/src/calendar/series.ts`. Both are tested with `shared/series-cases.json`; change the cases and both implementations together.
 
 ## Data and API
 
@@ -26,7 +36,7 @@ calendarBuddy follows the root capability `homebuddy-delivery`; its calendarBudd
 
 ## Metrics
 
-`calendar-api` serves Prometheus metrics at `/actuator/prometheus` on port 8080 without a user token. The central Prometheus of the root stack scrapes `calendarbuddy-calendar-api:8080` over `calendarbuddy-metrics` (root capability `homebuddy-monitoring`); the path is not served through the UI proxy. Besides the standard HTTP and JVM metrics it exposes `calendarbuddy_appointment_operations_total` and `calendarbuddy_family_member_operations_total` (labels `operation`: `create`, `update`, `delete`; `outcome`: `success`, `conflict`, `invalid`), the gauges `calendarbuddy_appointments` and `calendarbuddy_family_members` (stored totals across all accounts, read at most every 15 seconds), and the timer `calendarbuddy_recurrence_expansion_seconds` (time spent expanding recurring appointments for one requested range). Operations are counted in the controllers, so requests rejected before reaching them, such as malformed bodies, are not counted. No metric carries an account id, member, title, or date. The dashboards live in the root `monitoring/` folder.
+`calendar-api` serves Prometheus metrics at `/actuator/prometheus` on port 8080 without a user token. The central Prometheus of the root stack scrapes `calendarbuddy-calendar-api:8080` over `calendarbuddy-metrics` (root capability `homebuddy-monitoring`); the path is not served through the UI proxy. Besides the standard HTTP and JVM metrics it exposes `calendarbuddy_appointment_operations_total` and `calendarbuddy_family_member_operations_total` (labels `operation`: `create`, `update`, `delete`; `outcome`: `success`, `conflict`, `invalid`), the gauges `calendarbuddy_appointments` and `calendarbuddy_family_members` (stored totals across all accounts, read at most every 15 seconds), and the timer `calendarbuddy_recurrence_expansion_seconds` (time spent expanding recurring appointments for one requested range). Operations are counted in the controllers and MCP tools, so requests rejected before reaching them, such as malformed bodies, are not counted. No metric carries an account id, member, title, or date. The dashboards live in the root `monitoring/` folder.
 
 ## Tracing
 

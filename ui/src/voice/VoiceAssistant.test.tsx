@@ -1,0 +1,86 @@
+import { act, cleanup, render, screen, waitFor } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { MemoryRouter } from 'react-router-dom'
+import { afterEach, beforeAll, expect, it, vi } from 'vitest'
+import { accountApi, calendarApi, familyApi } from '../api/calendar'
+import { AppRoutes } from '../App'
+import { clearSession, getToken, setSession } from '../auth/storage'
+
+type Options = {
+  product: string
+  contract: number
+  getToken: () => string | null
+  getView: () => unknown
+  pageActions: { name: string; run: (args: Record<string, unknown>) => void }[]
+  onChanged: (products: string[]) => void
+  onUnauthorized: () => void
+}
+
+let options: Options | undefined
+
+beforeAll(() => {
+  customElements.define('homebuddy-voice', class extends HTMLElement {
+    register(given: Options) { options = given }
+  })
+})
+
+afterEach(() => {
+  cleanup()
+  clearSession()
+  vi.restoreAllMocks()
+  options = undefined
+  window.history.replaceState({}, '', '/')
+})
+
+function openAt(path: string, signedIn = true) {
+  if (signedIn) setSession('token', 'family@example.com')
+  vi.spyOn(accountApi, 'get').mockResolvedValue({ email: 'family@example.com', timeZone: 'Europe/Berlin' })
+  vi.spyOn(familyApi, 'list').mockResolvedValue([{ id: 1, name: 'Ada', color: 'coral' }])
+  const range = vi.spyOn(calendarApi, 'range').mockResolvedValue([])
+  render(<MemoryRouter initialEntries={[path]}><AppRoutes /></MemoryRouter>)
+  return range
+}
+
+const element = () => document.querySelector('homebuddy-voice')
+
+it('shows the element on signed-in pages only', async () => {
+  openAt('/login', false)
+  await act(async () => {})
+  expect(element()).toBeNull()
+  cleanup()
+
+  openAt('/calendar')
+  await waitFor(() => expect(element()).not.toBeNull())
+  expect(options).toMatchObject({ contract: 1, product: 'calendarbuddy' })
+  expect(options!.getToken()).toBe('token')
+})
+
+it('shows the calendar the assistant asks for and reports the view', async () => {
+  const range = openAt('/family')
+  await waitFor(() => expect(options).toBeDefined())
+  act(() => options!.pageActions[0].run({ date: '2026-11-03', view: 'week', member: 1 }))
+  await waitFor(() => expect(range).toHaveBeenCalledWith('2026-11-02', '2026-11-09', 1))
+  expect(options!.getView()).toEqual({ page: 'calendar', date: '2026-11-03', view: 'week', member: '1' })
+  act(() => options!.pageActions[0].run({ member: 0 }))
+  await waitFor(() => expect(options!.getView()).toEqual({ page: 'calendar', date: '2026-11-03', view: 'week' }))
+})
+
+it('reloads after a voice change and keeps the open dialog and its input', async () => {
+  const range = openAt('/calendar?view=month')
+  await userEvent.click(await screen.findByRole('button', { name: 'New appointment' }))
+  await userEvent.type(screen.getByLabelText('Title'), 'Typed by hand')
+  await waitFor(() => expect(options).toBeDefined())
+  const before = range.mock.calls.length
+  act(() => options!.onChanged(['calendarbuddy']))
+  await waitFor(() => expect(range.mock.calls.length).toBe(before + 1))
+  expect(screen.getByLabelText('Title')).toHaveValue('Typed by hand')
+  expect(screen.queryByText('Loading appointments…')).toBeNull()
+})
+
+it('returns to sign-in when the voice service rejects the session', async () => {
+  window.history.replaceState({}, '', '/calendar')
+  openAt('/calendar')
+  await waitFor(() => expect(options).toBeDefined())
+  act(() => options!.onUnauthorized())
+  expect(getToken()).toBeNull()
+})
