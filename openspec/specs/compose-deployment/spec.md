@@ -32,7 +32,7 @@ The Compose file SHALL run `calendarbuddy-calendar-api` and `calendarbuddy-ui` f
 - **THEN** both components are built from the working tree and tagged `calendarbuddy-<component>:dev`
 
 ### Requirement: calendarBuddy network membership
-`calendarbuddy-postgres` SHALL join only `calendarbuddy-backend`, with the alias `postgres`. `calendarbuddy-calendar-api` SHALL join `calendarbuddy-backend`, `calendarbuddy-identity`, and `calendarbuddy-metrics`. `calendarbuddy-ui` SHALL join `homebuddy-edge` and `calendarbuddy-identity`, and SHALL NOT join `calendarbuddy-backend` or any metrics network. `calendarbuddy-backend` SHALL be declared internal in this file. The external networks SHALL be created by the root bootstrap.
+`calendarbuddy-postgres` SHALL join only `calendarbuddy-backend`, with the alias `postgres`. `calendarbuddy-calendar-api` SHALL join `calendarbuddy-backend`, `calendarbuddy-identity`, `calendarbuddy-metrics`, and `calendarbuddy-voice`. `calendarbuddy-ui` SHALL join `homebuddy-edge`, `calendarbuddy-identity`, and `voicebuddy-embed`, and SHALL NOT join `calendarbuddy-backend`, `calendarbuddy-voice`, or any metrics network. `calendarbuddy-backend` SHALL be declared internal in this file. The external networks SHALL be created by the root bootstrap.
 
 #### Scenario: A UI cannot reach the database
 - **WHEN** a process in `calendarbuddy-ui` connects to `postgres` or `calendarbuddy-postgres`
@@ -41,6 +41,10 @@ The Compose file SHALL run `calendarbuddy-calendar-api` and `calendarbuddy-ui` f
 #### Scenario: The API reaches its database
 - **WHEN** `calendarbuddy-calendar-api` connects to `postgres:5432`
 - **THEN** the connection succeeds over `calendarbuddy-backend`
+
+#### Scenario: voiceBuddy reaches the tools
+- **WHEN** `voicebuddy-app` connects to `calendarbuddy-calendar-api:8080`
+- **THEN** the connection succeeds over `calendarbuddy-voice`
 
 ### Requirement: calendarBuddy reaches the identity service over its identity network
 The UI and `calendar-api` SHALL join the external, internal-only network `calendarbuddy-identity` defined by the root capability `homebuddy-deployment`, on which authBuddy is reachable as `auth`. The UI SHALL proxy `/api/auth/` to authBuddy and all other `/api/` requests to `calendarbuddy-calendar-api` over that network, so the browser uses one origin. `calendar-api` SHALL be configured with authBuddy's JWKS URI, issuer, and the `calendarbuddy` audience through environment variables.

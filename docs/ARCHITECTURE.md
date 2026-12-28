@@ -10,7 +10,7 @@ No container publishes a host port. The UI is served by the central edge at `htt
 
 ## Voice control
 
-calendarBuddy follows the root capability [`homebuddy-voice`](https://github.com/RtCryo/homeBuddy/blob/main/openspec/specs/homebuddy-voice/spec.md). The change that added it is [add-calendar-voice-control](../openspec/changes/add-calendar-voice-control/proposal.md).
+calendarBuddy follows the root capability [`homebuddy-voice`](https://github.com/RtCryo/homeBuddy/blob/main/openspec/specs/homebuddy-voice/spec.md). The change that added it is [add-calendar-voice-control](../openspec/changes/archive/2026-12-28-add-calendar-voice-control/proposal.md).
 
 - **Widget.** Signed-in pages load `/voice/widget.js`, which the UI's nginx proxies to `voicebuddy-app:8080`, and register `<homebuddy-voice>` as the product `calendarbuddy` (`ui/src/voice/`). The assistant can move the calendar with the page action `show_calendar`; after a voice change the open page reloads its data without closing dialogs. Without voiceBuddy the script does not load and the pages work unchanged.
 - **Tools.** `calendar-api` serves a stateless MCP endpoint at `/mcp` (Spring AI, package `mcp`) behind the same token check as the REST API; the UI proxy does not forward it. The tools call the same services, so rules, errors, account isolation, and metrics match the REST API. Parameter schemas are written by hand and reject unknown properties.
