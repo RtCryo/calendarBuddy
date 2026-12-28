@@ -1,5 +1,18 @@
 # Changelog
 
+## [2.1.0](https://github.com/RtCryo/calendarBuddy/compare/v2.0.0...v2.1.0) (2026-12-28)
+
+
+### Features
+
+* add voice control through MCP tools ([#54](https://github.com/RtCryo/calendarBuddy/issues/54)) ([43e0357](https://github.com/RtCryo/calendarBuddy/commit/43e03577c1de00c72050fa0e13f077776cec3270))
+
+
+### Bug fixes
+
+* **deps:** update dependency axios to v1.23.0 ([#45](https://github.com/RtCryo/calendarBuddy/issues/45)) ([28f96b9](https://github.com/RtCryo/calendarBuddy/commit/28f96b9fe6d6be3dae697a3f53b1e0a70e3bfdb5))
+* **deps:** update dependency react-router-dom to v7.18.8 ([#52](https://github.com/RtCryo/calendarBuddy/issues/52)) ([eb5c5ef](https://github.com/RtCryo/calendarBuddy/commit/eb5c5ef000d8f104b399c71ed4a4560b05f950ee))
+
 ## [2.0.0](https://github.com/RtCryo/calendarBuddy/compare/v1.0.1...v2.0.0) (2026-12-05)
 
 
