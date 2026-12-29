@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { IconButton } from '../components/IconButton'
-import { CalendarIcon, CloseIcon, NextIcon, PreviousIcon } from '../components/Icons'
+import { CalendarIcon, CloseIcon } from '../components/Icons'
+import { Stepper } from '../components/Stepper'
 import type { Appointment, Member } from '../api/calendar'
 import { add, relativeDay, shortDate } from './dates'
 import { EventList } from './EventRow'
@@ -27,6 +28,7 @@ export function DayPanel({ day, today, now, members, events, ready, onStep, onCl
     timer.current = setTimeout(() => setShown(false), FADE_AFTER)
   }
   useEffect(() => () => clearTimeout(timer.current), [])
+
   const list = eventsOn(events, day)
   const count = !ready ? 'loading' : list.length === 1 ? '1 appointment' : `${list.length || 'no'} appointments`
 
@@ -37,11 +39,10 @@ export function DayPanel({ day, today, now, members, events, ready, onStep, onCl
       if (event.key === 'Escape') { event.stopPropagation(); onClose() }
     }}>
     <header className="day-header">
-      <IconButton label="Previous day" icon={<PreviousIcon />} className="quiet" onClick={() => onStep(add(day, -1))} />
-      <div className="day-title"><p>{relativeDay(day, today)}, {count}</p>
-        <h2 tabIndex={-1} data-panel-heading>{shortDate(day)}</h2></div>
-      <IconButton label="Next day" icon={<NextIcon />} className="quiet" onClick={() => onStep(add(day, 1))} />
-      <IconButton label="Close day" icon={<CloseIcon />} className={`day-close${shown ? '' : ' faded'}`} onClick={onClose} />
+      <Stepper label="Day" previousLabel="Previous day" nextLabel="Next day" onPrevious={() => onStep(add(day, -1))} onNext={() => onStep(add(day, 1))} />
+      <div className="day-title"><h2 tabIndex={-1} data-panel-heading>{shortDate(day)}</h2>
+        <p>{relativeDay(day, today)}, {count}</p></div>
+      <IconButton label="Close day" icon={<CloseIcon />} className={`quiet day-close${shown ? '' : ' faded'}`} onClick={onClose} />
     </header>
     <div className="panel-scroll">
       {ready && (list.length

@@ -9,7 +9,7 @@ import java.util.UUID;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-/** Reads and changes the settings a family shares: the weather place and the day colors. */
+/** Reads and changes the settings a family shares: the weather place, day colors, and day panel. */
 @Service
 public class AccountSettingsService {
     private static final Set<String> MEMBER_COLORS =
@@ -51,6 +51,17 @@ public class AccountSettingsService {
     public Account clearWeatherPlace(UUID id) {
         Account account = find(id);
         account.setWeatherPlace(null);
+        return account;
+    }
+
+    @Transactional
+    public Account setDayPanelSeconds(UUID id, Integer seconds) {
+        if (seconds == null || seconds != 0 && (seconds < 10 || seconds > 3600)) {
+            FieldErrorsException.throwIfAny(
+                    Map.of("seconds", "Enter 0 for never, or 10 to 3600 seconds"));
+        }
+        Account account = find(id);
+        account.setDayPanelSeconds(seconds);
         return account;
     }
 

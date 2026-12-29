@@ -41,7 +41,7 @@ const panel = () => screen.getByRole('complementary', { name: 'Selected day' })
 const later = (ms: number) => act(() => vi.advanceTimersByTimeAsync(ms))
 
 it('requests nothing while the day is open', async () => {
-  open('/calendar')
+  open('/calendar?day=open', { ...account, dayPanelSeconds: 0 })
   await screen.findByRole('grid')
   await later(61 * 60000)
   expect(request).not.toHaveBeenCalled()
@@ -49,12 +49,21 @@ it('requests nothing while the day is open', async () => {
 
 it('shows time, date, current weather, coming hours, three days, and the credit', async () => {
   open('/calendar?day=closed')
-  expect(await screen.findByText('Partly cloudy, Berlin, Germany')).toBeInTheDocument()
+  expect(await screen.findByText('Berlin, Germany')).toBeInTheDocument()
+  expect(within(panel()).getByText('Partly cloudy', { selector: '.card-weather span' })).toBeInTheDocument()
+  expect(panel()).toHaveTextContent('14° Celsius')
+  expect(panel()).toHaveTextContent('9° to 15° today')
   expect(within(panel()).getByRole('heading', { name: '13:10' })).toBeInTheDocument()
   expect(panel()).toHaveTextContent('Wednesday, 14 October')
   expect(within(panel()).getAllByRole('listitem').map(item => item.textContent)).toEqual([
     expect.stringContaining('14:00'), expect.stringContaining('16:00'),
     expect.stringContaining('Thu'), expect.stringContaining('Fri'), expect.stringContaining('Sat')])
+  // Values and conditions are text; the bars are decoration on the scale 6° to 16°.
+  const days = within(within(panel()).getByRole('list', { name: 'Next three days' })).getAllByRole('listitem')
+  expect(days[0]).toHaveTextContent('ThuThursdayRainlowest 8°highest 12°')
+  const bar = days[0].querySelector('.temp-bar')!
+  expect(bar).toHaveAttribute('aria-hidden', 'true')
+  expect(bar.firstElementChild).toHaveStyle({ width: '40%' })
   expect(screen.getByRole('link', { name: 'Weather data by Open-Meteo.com' })).toHaveAttribute('href', 'https://open-meteo.com/')
   await later(60000)
   expect(within(panel()).getByRole('heading', { name: '13:11' })).toBeInTheDocument()
@@ -72,27 +81,30 @@ it('moves the date past midnight', async () => {
 
 it('sends only coordinates and the time zone, without token, cookie, or referrer', async () => {
   open('/calendar?day=closed')
-  await screen.findByText(/Partly cloudy, Berlin/)
+  await screen.findByText('Berlin, Germany')
   const [url, options] = request.mock.calls[0] as [string, RequestInit]
   const sent = new URL(url)
   expect(sent.origin).toBe('https://api.open-meteo.com')
   expect([...sent.searchParams.keys()].sort()).toEqual(['current', 'daily', 'forecast_days', 'hourly', 'latitude', 'longitude', 'timezone'])
   expect(sent.searchParams.get('latitude')).toBe('52.52')
+  expect(sent.searchParams.get('daily')).toBe('weather_code,temperature_2m_max,temperature_2m_min')
+  expect(sent.searchParams.get('forecast_days')).toBe('4')
   expect(options).toEqual({ credentials: 'omit', referrerPolicy: 'no-referrer' })
   expect(url).not.toContain('secret-token')
 })
 
 it('asks at most every 30 minutes, keeps the last values for two hours, then says it has none', async () => {
   open('/calendar?day=closed')
-  await screen.findByText(/Partly cloudy, Berlin/)
+  await screen.findByText('Berlin, Germany')
   request.mockImplementation(() => Promise.reject(new Error('offline')))
   await later(29 * 60000)
   expect(request).toHaveBeenCalledTimes(1)
   await later(2 * 60000)
   expect(request).toHaveBeenCalledTimes(2)
-  expect(screen.getByText(/Partly cloudy, Berlin/)).toBeInTheDocument()
+  expect(screen.getByText('Berlin, Germany')).toBeInTheDocument()
   await later(90 * 60000)
   expect(screen.getByText('The weather is not available.')).toBeInTheDocument()
+  expect(screen.queryByText('Berlin, Germany')).not.toBeInTheDocument()
   expect(screen.getByRole('grid')).toBeInTheDocument()
 })
 
@@ -122,5 +134,47 @@ it('searches only on submit, keeps the text without a result, and stores the pic
   await user.type(within(dialog).getByLabelText('Town or city'), 'Berlin{Enter}')
   await user.click(await within(dialog).findByRole('button', { name: /Berlin State of Berlin, Germany/ }))
   expect(store).toHaveBeenCalledWith({ name: 'Berlin, Germany', latitude: 52.52437, longitude: 13.41053 })
-  expect(await screen.findByText('Partly cloudy, Berlin, Germany')).toBeInTheDocument()
+  expect(await screen.findByText('Berlin, Germany')).toBeInTheDocument()
+})
+
+it('shows time and date alone while loading, and the prompt below them without a place', async () => {
+  request.mockImplementation(() => new Promise(() => undefined))
+  open('/calendar?day=closed')
+  expect(await screen.findByText('Loading the weather…')).toBeInTheDocument()
+  expect(within(panel()).getByRole('heading', { name: '13:10' })).toBeInTheDocument()
+  expect(panel().querySelector('.card-weather, .card-foot')).toBeNull()
+
+  cleanup()
+  open('/calendar?day=closed', { ...account, weatherPlace: null })
+  expect(await screen.findByText('Choose a place to see its weather.')).toBeInTheDocument()
+  expect(panel()).toHaveTextContent('Wednesday, 14 October')
+  expect(panel().querySelector('.card-weather, .card-foot')).toBeNull()
+})
+
+it('leaves out the condition of an unknown weather code and keeps the values', async () => {
+  request.mockImplementation(() => answer({ ...forecast, current: { temperature_2m: 14.2, weather_code: 42 } }))
+  open('/calendar?day=closed')
+  await screen.findByText('Berlin, Germany')
+  const card = panel().querySelector<HTMLElement>('.card-weather')!
+  expect(card).toHaveTextContent(/^14° Celsius$/)
+  expect(card.querySelector('svg')).toBeNull()
+})
+
+it('shows the new day\'s temperatures when midnight passes over an earlier forecast', async () => {
+  vi.setSystemTime(new Date('2026-10-14T21:59:30Z'))
+  open('/calendar?day=closed')
+  expect(await screen.findByText('9° to 15° today')).toBeInTheDocument()
+  await later(31000)
+  expect(screen.getByText('8° to 12° today')).toBeInTheDocument()
+  expect(request).toHaveBeenCalledTimes(1)
+})
+
+it('shows the loaded forecast at once when the day is closed again', async () => {
+  const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
+  open('/calendar?day=closed')
+  await screen.findByText('Berlin, Germany')
+  await user.click(screen.getByRole('button', { name: /14 October/ }))
+  await user.click(screen.getByRole('button', { name: 'Close day' }))
+  expect(screen.queryByText('Loading the weather…')).not.toBeInTheDocument()
+  expect(screen.getByText('Berlin, Germany')).toBeInTheDocument()
 })

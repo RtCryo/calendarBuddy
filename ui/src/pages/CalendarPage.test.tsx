@@ -39,8 +39,10 @@ function Where() {
   useEffect(() => { goTo = to => void navigate(to as string) })
   return <div data-testid="where">{location.search}</div>
 }
-function renderAt(url: string) {
-  return render(<MemoryRouter initialEntries={[url]}><Where /><Routes>
+/** Renders the page with the selected day open, unless `asLinked` keeps the URL as it is. */
+function renderAt(url: string, asLinked = false) {
+  const entry = asLinked || url.includes('day=') || url.includes('view=agenda') ? url : `${url}${url.includes('?') ? '&' : '?'}day=open`
+  return render(<MemoryRouter initialEntries={[entry]}><Where /><Routes>
     <Route path="/calendar" element={<CalendarPage />} /><Route path="/settings" element={<h1>Settings page</h1>} />
   </Routes></MemoryRouter>)
 }
@@ -180,20 +182,32 @@ it('shows bars once, three rows with the rest behind "+N more", and markers in c
     timed(31, 'Cinema', '2026-10-06T18:00', '2026-10-06T19:00', { participantIds: [1, 2] })])
   renderAt('/calendar')
   await grid()
-  expect(within(cell('2026-10-15') as HTMLElement).getAllByRole('button', { name: /Task/ })).toHaveLength(2)
+  expect(within(cell('2026-10-15') as HTMLElement).getAllByText(/^Task/)).toHaveLength(2)
   expect(screen.getByRole('button', { name: /3 more appointments on Thursday, 15 October/ })).toHaveTextContent('+3 more')
-  expect(screen.getAllByRole('button', { name: /Holidays/ })).toHaveLength(1)
-  expect(cell('2026-10-19')).toContainElement(screen.getByRole('button', { name: /Holidays/ }))
+  expect(within(screen.getByRole('grid')).getAllByText('Holidays')).toHaveLength(1)
+  expect(cell('2026-10-19')).toHaveTextContent('Holidays')
 
   expect(cell('2026-10-06')).toHaveTextContent('2 events')
   expect(cell('2026-10-06').querySelectorAll('.marker')).toHaveLength(3)
-  expect(screen.queryByRole('button', { name: /Judo/ })).not.toBeInTheDocument()
+  expect(within(screen.getByRole('grid')).queryByText('Judo')).not.toBeInTheDocument()
 
   await userEvent.click(button(/3 more appointments/))
   expect(within(panel()).getAllByRole('button', { name: /Task/ })).toHaveLength(5)
   await userEvent.click(dayButton('2026-10-06'))
   expect(within(panel()).getByRole('button', { name: /Judo/ })).toBeInTheDocument()
   expect(within(panel()).getByRole('button', { name: /Cinema/ })).toBeInTheDocument()
+})
+
+it('keeps appointments in month cells for reading: the panel of the day opens them', async () => {
+  clock()
+  range([timed(1, 'Dentist', '2026-10-16T09:30', '2026-10-16T10:15')])
+  renderAt('/calendar', true)
+  await grid()
+  expect(within(cell('2026-10-16') as HTMLElement).getAllByRole('button')).toHaveLength(1)
+  // The stylesheet lets pointers fall through the entry to the day's button, which jsdom cannot show.
+  expect(within(cell('2026-10-16') as HTMLElement).getByText('Dentist').closest('button')).toBeNull()
+  await userEvent.click(dayButton('2026-10-16'))
+  expect(within(panel()).getByRole('button', { name: /Dentist/ })).toBeInTheDocument()
 })
 
 it('shows markers per member and the selected day below the month on narrow viewports', async () => {
@@ -269,6 +283,23 @@ it('describes the selected day with its distance, the current time, and the wait
   expect(panel()).toHaveTextContent('In 4 days, no appointments')
   expect(within(panel()).getByRole('heading', { name: 'Nothing planned' })).toBeInTheDocument()
   expect(within(panel()).queryByRole('button', { name: /new|add/i })).not.toBeInTheDocument()
+})
+
+it('marks the current time above a running appointment, which says when it ends', async () => {
+  clock()
+  range([timed(1, 'Dentist', '2026-10-14T09:30', '2026-10-14T10:15'), timed(2, 'Lunch', '2026-10-14T13:00', '2026-10-14T13:46'),
+    timed(3, 'School project', '2026-10-14T14:00', '2026-10-14T15:30')].map(item => ({ ...item,
+    startAt: item.startAt!.replace('+01:00', '+02:00'), endAt: item.endAt!.replace('+01:00', '+02:00') })))
+  renderAt('/calendar')
+  await grid()
+  const list = panel().querySelector('.event-list')!
+  expect([...list.children].map(node => node.textContent)).toEqual([expect.stringContaining('Dentist'), 'Now 13:10',
+    expect.stringContaining('ends in 36 minutes'), expect.stringContaining('starts in 50 minutes')])
+  expect(list.children[2]).not.toHaveClass('over')
+  expect(list.children[2]).toHaveAccessibleName(/Lunch.*ends in 36 minutes/)
+  // 10 of its 46 minutes have passed; nothing else is filled.
+  expect(list.children[2]).toHaveStyle({ '--elapsed': '22%' })
+  expect(list.querySelectorAll('.running')).toHaveLength(1)
 })
 
 it('steps to the next day, also into a week that was not visible', async () => {
@@ -447,7 +478,7 @@ describe.each([['dialog', 1024], ['panel', 1440]] as const)('in the %s', (contai
     await open(/Piano/)
     for (const text of ['Music school', 'Bring sheets', 'Anna']) expect(within(flow()).getAllByText(text).length).toBeGreaterThan(0)
     expect(screen.getByRole('grid')).toBeInTheDocument()
-    const opener = container === 'dialog' ? within(cell('2026-11-03') as HTMLElement).getByRole('button', { name: /Piano/ }) : null
+    const opener = container === 'dialog' ? within(panel()).getByRole('button', { name: /Piano/ }) : null
     await userEvent.click(button(container === 'dialog' ? 'Close' : 'Back', within(flow())))
     await waitFor(() => expect(opener ?? within(panel()).getByRole('button', { name: /Piano/ })).toHaveFocus())
   })
@@ -623,20 +654,119 @@ it('closes the day behind a button that fades out and stays reachable by keyboar
 
   close.focus()
   await userEvent.keyboard('{Enter}')
-  expect(where().get('day')).toBe('closed')
+  expect(where().get('day')).toBeNull()
   expect(within(panel()).getByRole('heading', { name: '13:10' })).toBeInTheDocument()
   expect(document.querySelectorAll('.selected')).toHaveLength(0)
   expect(dayButton('2026-10-14')).toHaveFocus()
   await userEvent.click(dayButton('2026-10-16'))
-  expect(where().get('day')).toBeNull()
+  expect(where().get('day')).toBe('open')
   expect(panel()).toHaveTextContent('In 2 days')
 
   within(panel()).getByRole('button', { name: 'Previous day' }).focus()
   await userEvent.keyboard('{Escape}')
-  expect(where().get('day')).toBe('closed')
+  expect(where().get('day')).toBeNull()
   await userEvent.click(button('New appointment'))
   expect(screen.getByLabelText('Date')).toHaveValue('2026-10-14')
   expect(screen.queryByRole('button', { name: 'Close day' })).not.toBeInTheDocument()
+})
+
+it('shows the time and weather until a day is selected', async () => {
+  clock()
+  range()
+  renderAt('/calendar?date=2026-10-16', true)
+  await grid()
+  expect(within(panel()).getByRole('heading', { name: '13:10' })).toBeInTheDocument()
+  expect(document.querySelectorAll('.selected')).toHaveLength(0)
+  await userEvent.click(dayButton('2026-10-16'))
+  expect(where().get('day')).toBe('open')
+  expect(within(panel()).getByRole('heading', { name: 'Fri, 16 October' })).toBeInTheDocument()
+})
+
+it('closes an unused day after the pause, but not a used one or an editor', async () => {
+  clock()
+  range()
+  renderAt('/calendar')
+  await grid()
+  const open = () => within(panel()).queryByRole('heading', { name: 'Wed, 14 October' })
+  await act(() => vi.advanceTimersByTimeAsync(40000))
+  fireEvent.pointerDown(document.body)
+  await act(() => vi.advanceTimersByTimeAsync(40000))
+  expect(open()).toBeInTheDocument()
+  // Moving the mouse does not count: the pause ends although it moved.
+  fireEvent.pointerMove(document.body)
+  await act(() => vi.advanceTimersByTimeAsync(21000))
+  expect(open()).not.toBeInTheDocument()
+  await userEvent.click(dayButton('2026-10-14'))
+
+  within(panel()).getByRole('button', { name: 'Next day' }).focus()
+  await act(() => vi.advanceTimersByTimeAsync(61000))
+  expect(where().get('day')).toBeNull()
+  expect(within(panel()).getByRole('heading', { name: /^13:1/ })).toHaveFocus()
+
+  await userEvent.click(button('New appointment'))
+  await userEvent.type(screen.getByLabelText('Title'), 'Typed')
+  await act(() => vi.advanceTimersByTimeAsync(120000))
+  expect(screen.getByLabelText('Title')).toHaveValue('Typed')
+})
+
+it.each([['panel', 1440], ['dialog', 1024]])('closes unused details in the %s together with the day', async (_, width) => {
+  clock()
+  setViewport(width as number)
+  range([timed(1, 'Piano', '2026-10-14T15:00', '2026-10-14T16:00')])
+  renderAt('/calendar')
+  await userEvent.click(await within(await screen.findByRole('complementary', { name: 'Selected day' })).findByRole('button', { name: /Piano/ }))
+  expect(screen.getByRole('button', { name: 'Edit' })).toBeInTheDocument()
+  await act(() => vi.advanceTimersByTimeAsync(61000))
+  expect(screen.queryByRole('button', { name: 'Edit' })).not.toBeInTheDocument()
+  expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+  expect(where().get('day')).toBeNull()
+  expect(within(panel()).getByRole('heading', { name: /^13:1/ })).toBeInTheDocument()
+})
+
+it('keeps the day of the narrow week marked and uses it for a new appointment', async () => {
+  clock()
+  setViewport(375)
+  range()
+  renderAt('/calendar?view=week', true)
+  await userEvent.click(await screen.findByRole('button', { name: 'Next period' }))
+  await waitFor(() => expect(dayButton('2026-10-21')).toHaveAttribute('aria-pressed', 'true'))
+  await userEvent.click(button('New appointment'))
+  expect(screen.getByLabelText('Date')).toHaveValue('2026-10-21')
+})
+
+it('starts the pause again when another day is shown without any input', async () => {
+  clock()
+  range()
+  renderAt('/calendar')
+  await grid()
+  await act(() => vi.advanceTimersByTimeAsync(55000))
+  await act(async () => goTo('/calendar?date=2026-10-16&day=open'))
+  await act(() => vi.advanceTimersByTimeAsync(30000))
+  expect(within(panel()).getByRole('heading', { name: 'Fri, 16 October' })).toBeInTheDocument()
+})
+
+it('keeps an unused day open when the family chose never', async () => {
+  clock()
+  range()
+  render(<AccountContext.Provider value={{ account: { email: 'f@example.com', timeZone: 'Europe/Berlin', dayPanelSeconds: 0 }, setAccount: () => {}, reload: async () => {} }}>
+    <MemoryRouter initialEntries={['/calendar?day=open']}><CalendarPage /></MemoryRouter></AccountContext.Provider>)
+  await grid()
+  await act(() => vi.advanceTimersByTimeAsync(3600000))
+  expect(within(panel()).getByRole('heading', { name: 'Wed, 14 October' })).toBeInTheDocument()
+})
+
+it('orders the day header as previous, next, date, and close', async () => {
+  clock()
+  setViewport(1440)
+  range()
+  renderAt('/calendar')
+  await grid()
+  const header = panel().querySelector<HTMLElement>('.day-header')!
+  expect(within(within(header).getByRole('group', { name: 'Day' })).getAllByRole('button').map(item => item.getAttribute('aria-label')))
+    .toEqual(['Previous day', 'Next day'])
+  expect([...header.children].map(part => part.className.split(' ')[0])).toEqual(['stepper', 'day-title', 'icon-button'])
+  expect(header.querySelector('.day-title')).toHaveTextContent(/^Wed, 14 OctoberToday, /)
+  expect(header.lastElementChild).toHaveAccessibleName('Close day')
 })
 
 it('starts the agenda with the day closed on wide viewports, and a date opens it', async () => {

@@ -45,6 +45,9 @@ public class Account {
     @Column(name = "day_color_selected")
     private String dayColorSelected;
 
+    @Column(name = "day_panel_seconds")
+    private Integer dayPanelSeconds;
+
     protected Account() {}
 
     public Account(UUID id, String email) {
@@ -90,6 +93,15 @@ public class Account {
         return dayColorPast == null
                 ? null
                 : new DayColors(dayColorPast, dayColorToday, dayColorComing, dayColorSelected);
+    }
+
+    /** After how many unused seconds the day closes (0 for never), or null for the default. */
+    public Integer getDayPanelSeconds() {
+        return dayPanelSeconds;
+    }
+
+    public void setDayPanelSeconds(Integer seconds) {
+        dayPanelSeconds = seconds;
     }
 
     public void setDayColors(DayColors colors) {

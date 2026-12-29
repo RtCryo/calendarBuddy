@@ -13,16 +13,27 @@ import org.springframework.web.bind.annotation.RestController;
 @RequestMapping("/api/account")
 public class AccountController {
     public record AccountResponse(
-            String email, String timeZone, WeatherPlace weatherPlace, DayColors dayColors) {
+            String email,
+            String timeZone,
+            WeatherPlace weatherPlace,
+            DayColors dayColors,
+            int dayPanelSeconds) {
+        private static final int DEFAULT_DAY_PANEL_SECONDS = 60;
+
         static AccountResponse from(Account account) {
             DayColors colors = account.getDayColors();
             return new AccountResponse(
                     account.getEmail(),
                     account.getTimeZone(),
                     account.getWeatherPlace(),
-                    colors == null ? DayColors.DEFAULTS : colors);
+                    colors == null ? DayColors.DEFAULTS : colors,
+                    account.getDayPanelSeconds() == null
+                            ? DEFAULT_DAY_PANEL_SECONDS
+                            : account.getDayPanelSeconds());
         }
     }
+
+    public record DayPanelRequest(Integer seconds) {}
 
     private final AccountSettingsService settings;
 
@@ -44,6 +55,13 @@ public class AccountController {
     @DeleteMapping("/weather-place")
     public AccountResponse clearWeatherPlace(@AuthenticationPrincipal AccountPrincipal account) {
         return AccountResponse.from(settings.clearWeatherPlace(account.id()));
+    }
+
+    @PutMapping("/day-panel")
+    public AccountResponse setDayPanel(
+            @AuthenticationPrincipal AccountPrincipal account,
+            @RequestBody DayPanelRequest request) {
+        return AccountResponse.from(settings.setDayPanelSeconds(account.id(), request.seconds()));
     }
 
     @PutMapping("/day-colors")
