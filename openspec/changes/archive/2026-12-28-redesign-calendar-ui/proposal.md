@@ -41,7 +41,7 @@ The calendar works, but it is slow to read and to use. Two tall header rows push
 - `ui`: calendar page, views, appointment editor, settings page, shell, styles, tests, and `DESIGN_SYSTEM.md`.
 - `calendar-api`: `/api/account` returns the weather place and the day colors, two new endpoints set and clear them, and two additive Liquibase changesets store them.
 - New external service, called by the browser only: Open-Meteo forecast and place search, without a key. No container gains internet access.
-- Part of the root change [`refine-voice-button-placement`](../../../../../openspec/changes/refine-voice-button-placement/proposal.md). voiceBuddy releases its part first; without it, calendarBuddy works and only the empty strip stays.
+- Part of the root change [`refine-voice-button-placement`](../../../../../openspec/changes/archive/2026-12-29-refine-voice-button-placement/proposal.md). voiceBuddy releases its part first; without it, calendarBuddy works and only the empty strip stays.
 - finanzBuddy keeps its shell; the differences are recorded as deviations.
 
 Mockups: [calendar](mockups/calendar.png), [day panel states](mockups/day-panel-states.png), [another day selected](mockups/other-day.png), [week](mockups/week.png), [agenda](mockups/agenda.png), [day states](mockups/day-states.png), [settings](mockups/settings.png), [settings dialogs](mockups/settings-dialogs.png), [appointment dialogs](mockups/dialogs.png), and on the phone [month](mockups/phone.png), [week](mockups/phone-week.png), [agenda](mockups/phone-agenda.png), and [settings](mockups/phone-settings.png). Where a mockup and a spec differ, the spec applies.
