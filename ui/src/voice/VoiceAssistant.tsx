@@ -53,8 +53,8 @@ export function VoiceAssistant() {
         // The shown period follows the date, and the day opens.
         params.delete('at')
         params.set('day', 'open')
-      // Without a date, the agenda starts with the day closed.
-      } else if (view === 'agenda') params.delete('day')
+      // Without a date, switching to the agenda closes the day.
+      } else if (view === 'agenda' && params.get('view') !== 'agenda') params.delete('day')
       if (typeof view === 'string' && VIEWS.includes(view)) params.set('view', view)
       if (typeof member === 'number') {
         if (member > 0) params.set('member', String(member))

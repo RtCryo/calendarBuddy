@@ -66,8 +66,9 @@ export function CalendarPage() {
   const day = validDay(params.get('date')) ?? today
   const shown = validDay(params.get('at')) ?? day
   const memberId = Number(params.get('member')) || undefined
-  // Time and weather take the panel until a day is selected.
-  const closed = params.get('day') !== 'open'
+  const omitted = (view === 'agenda' && !wide) || (view === 'week' && narrow)
+  // Time and weather take the panel until a day is selected. Without a panel, the view's day stays selected.
+  const closed = !omitted && params.get('day') !== 'open'
   const [from, to] = range(view, shown)
   /** The selected day is loaded on its own when the calendar has moved away from it. */
   const extra = day < from || day >= to ? day : ''
@@ -212,7 +213,6 @@ export function CalendarPage() {
   const gridShown = loaded ? add(loaded.from, loaded.view === 'month' ? 14 : 0) : shown
   const gridDays = loaded ? Array.from({ length: gridView === 'week' ? 7 : 30 }, (_, index) => add(loaded.from, index)) : []
   const common: ViewProps = { members, events, today, now, selected: closed ? null : day, onSelect: chooseDay, onOpen: openEvent }
-  const omitted = (view === 'agenda' && !wide) || (view === 'week' && narrow)
   const inPanel = flow?.container === 'panel'
 
   /** An unused day or appointment gives way to the time, without a history step. */
@@ -225,7 +225,7 @@ export function CalendarPage() {
   }
   // Only what is merely read closes by itself: the day's list and an appointment's details.
   const restable = !omitted && !discard && (flow ? reading : !closed)
-  useIdle(restable ? account?.dayPanelSeconds ?? DEFAULT_DAY_PANEL_SECONDS : 0, rest)
+  useIdle(restable ? account?.dayPanelSeconds ?? DEFAULT_DAY_PANEL_SECONDS : 0, rest, params.toString())
   useEffect(() => {
     if (!closed || flow || !focusTime.current) return
     focusTime.current = false

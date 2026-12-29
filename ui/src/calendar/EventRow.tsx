@@ -21,7 +21,8 @@ export function EventRow({ event, day, today, now, members, next, line, onOpen }
   // An appointment that runs past today says its last day instead.
   const wait = running && last === today ? waitLabel('ends', minutesBetween(now, toLocal(event.endAt))) : soon
   const elapsed = running ? minutesBetween(toLocal(event.startAt), now) / minutesBetween(toLocal(event.startAt), toLocal(event.endAt)) * 100 : 0
-  const until = last === first ? '' : `until ${last === today ? 'today' : dayMonth(last)}`
+  // "ends in" already says that a running appointment ends today.
+  const until = last === first || (running && last === today) ? '' : `until ${last === today ? 'today' : dayMonth(last)}`
   const details = [event.location, event.allDay ? '' : until, wait].filter(Boolean).join(', ')
   const names = people.map(member => member.name).join(', ')
   return <button type="button" data-event={eventKey(event)} onClick={() => onOpen(event)}

@@ -723,6 +723,28 @@ it.each([['panel', 1440], ['dialog', 1024]])('closes unused details in the %s to
   expect(within(panel()).getByRole('heading', { name: /^13:1/ })).toBeInTheDocument()
 })
 
+it('keeps the day of the narrow week marked and uses it for a new appointment', async () => {
+  clock()
+  setViewport(375)
+  range()
+  renderAt('/calendar?view=week', true)
+  await userEvent.click(await screen.findByRole('button', { name: 'Next period' }))
+  await waitFor(() => expect(dayButton('2026-10-21')).toHaveAttribute('aria-pressed', 'true'))
+  await userEvent.click(button('New appointment'))
+  expect(screen.getByLabelText('Date')).toHaveValue('2026-10-21')
+})
+
+it('starts the pause again when another day is shown without any input', async () => {
+  clock()
+  range()
+  renderAt('/calendar')
+  await grid()
+  await act(() => vi.advanceTimersByTimeAsync(55000))
+  await act(async () => goTo('/calendar?date=2026-10-16&day=open'))
+  await act(() => vi.advanceTimersByTimeAsync(30000))
+  expect(within(panel()).getByRole('heading', { name: 'Fri, 16 October' })).toBeInTheDocument()
+})
+
 it('keeps an unused day open when the family chose never', async () => {
   clock()
   range()
