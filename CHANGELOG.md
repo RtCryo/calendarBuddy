@@ -1,5 +1,12 @@
 # Changelog
 
+## [2.3.0](https://github.com/RtCryo/calendarBuddy/compare/v2.2.0...v2.3.0) (2026-12-29)
+
+
+### Features
+
+* refine calendar navigation and show time and weather by default ([#60](https://github.com/RtCryo/calendarBuddy/issues/60)) ([4937de5](https://github.com/RtCryo/calendarBuddy/commit/4937de501f6926edf809169bf5ca2079b3ae3960))
+
 ## [2.2.0](https://github.com/RtCryo/calendarBuddy/compare/v2.1.0...v2.2.0) (2026-12-28)
 
 
