@@ -62,9 +62,9 @@ it('shows the calendar the assistant asks for and reports the view', async () =>
   await waitFor(() => expect(options).toBeDefined())
   act(() => options!.pageActions[0].run({ date: '2026-11-03', view: 'week', member: 1 }))
   await waitFor(() => expect(range).toHaveBeenCalledWith('2026-11-02', '2026-11-09', 1))
-  expect(options!.getView()).toEqual({ page: 'calendar', date: '2026-11-03', view: 'week', member: '1' })
+  expect(options!.getView()).toEqual({ page: 'calendar', date: '2026-11-03', day: 'open', view: 'week', member: '1' })
   act(() => options!.pageActions[0].run({ member: 0 }))
-  await waitFor(() => expect(options!.getView()).toEqual({ page: 'calendar', date: '2026-11-03', view: 'week' }))
+  await waitFor(() => expect(options!.getView()).toEqual({ page: 'calendar', date: '2026-11-03', day: 'open', view: 'week' }))
 })
 
 it('reloads after a voice change and keeps the open dialog and its input', async () => {

@@ -5,7 +5,7 @@ import { getEmail } from '../auth/storage'
 import { SignOutButton } from '../auth/SignOutButton'
 import { VoiceAssistant } from '../voice/VoiceAssistant'
 import { IconButton } from './IconButton'
-import { CalendarIcon, SettingsIcon, SidebarIcon } from './Icons'
+import { CalendarIcon, HomeIcon, SettingsIcon, SidebarIcon } from './Icons'
 
 const COLLAPSED_KEY = 'calendarbuddy.sidebar-collapsed'
 
@@ -18,7 +18,7 @@ const storeCollapsed = (collapsed: boolean) => {
 }
 
 const destinations = [
-  { to: '/calendar', label: 'Calendar', Icon: CalendarIcon },
+  { to: '/calendar', label: 'Calendar', Icon: HomeIcon },
   { to: '/settings', label: 'Settings', Icon: SettingsIcon },
 ]
 

@@ -1,10 +1,11 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
-import { calendarApi, familyApi, type Appointment, type Member } from '../api/calendar'
+import { calendarApi, DEFAULT_DAY_PANEL_SECONDS, familyApi, type Appointment, type Member } from '../api/calendar'
 import { useAccount } from '../account/context'
 import { Dialog } from '../components/Dialog'
 import { IconButton } from '../components/IconButton'
-import { AgendaIcon, MonthIcon, NextIcon, PlusIcon, PreviousIcon, UsersIcon, WeekIcon } from '../components/Icons'
+import { Stepper } from '../components/Stepper'
+import { AgendaIcon, MonthIcon, PlusIcon, UsersIcon, WeekIcon } from '../components/Icons'
 import { AgendaView } from '../calendar/AgendaView'
 import { AppointmentFlow, type FlowTarget } from '../calendar/AppointmentFlow'
 import { eventKey } from '../calendar/appearance'
@@ -12,6 +13,7 @@ import { add, display, headingMonth, monday, parse, spanOf, stepMonth, toLocal }
 import { dayColorStyle } from '../calendar/dayColors'
 import { DayPanel } from '../calendar/DayPanel'
 import { MemberBadge } from '../calendar/MemberMarkers'
+import { useIdle } from '../calendar/useIdle'
 import { monthWeeks } from '../calendar/layout'
 import { MonthView } from '../calendar/MonthView'
 import { NARROW, useMediaQuery, WIDE } from '../calendar/useMediaQuery'
@@ -30,12 +32,14 @@ const views = [
 
 const validDay = (value: string | null) => value && /^\d{4}-\d{2}-\d{2}$/.test(value) && !Number.isNaN(parse(value).getTime()) ? value : null
 
-function periodLabel(view: View, shown: string, from: string, to: string) {
+/** Narrow screens name months in short, so the heading keeps one line and nothing below it moves. */
+function periodLabel(view: View, shown: string, from: string, to: string, narrow: boolean) {
   if (view === 'month') return display(`${headingMonth(shown)}-01`, { month: 'long', year: 'numeric' })
   const last = add(to, -1)
-  const full = display(last, { day: 'numeric', month: 'long', year: 'numeric' })
+  const month = narrow ? 'short' : 'long'
+  const full = display(last, { day: 'numeric', month, year: 'numeric' })
   if (from.slice(0, 7) === last.slice(0, 7)) return `${Number(from.slice(8))}–${full}`
-  return `${display(from, { day: 'numeric', month: 'long', ...(from.slice(0, 4) !== last.slice(0, 4) && { year: 'numeric' }) })} – ${full}`
+  return `${display(from, { day: 'numeric', month, ...(from.slice(0, 4) !== last.slice(0, 4) && { year: 'numeric' }) })} – ${full}`
 }
 
 function range(view: View, shown: string): [string, string] {
@@ -62,8 +66,8 @@ export function CalendarPage() {
   const day = validDay(params.get('date')) ?? today
   const shown = validDay(params.get('at')) ?? day
   const memberId = Number(params.get('member')) || undefined
-  // The agenda lists the days itself, so beside it the day starts closed.
-  const closed = params.get('day') === 'closed' || (view === 'agenda' && wide && params.get('day') !== 'open')
+  // Time and weather take the panel until a day is selected.
+  const closed = params.get('day') !== 'open'
   const [from, to] = range(view, shown)
   /** The selected day is loaded on its own when the calendar has moved away from it. */
   const extra = day < from || day >= to ? day : ''
@@ -73,11 +77,13 @@ export function CalendarPage() {
   const [attempt, setAttempt] = useState(0)
   const [flow, setFlow] = useState<OpenFlow | null>(null)
   const [discard, setDiscard] = useState<{ action: () => void } | null>(null)
+  const [reading, setReading] = useState(false)
   const latest = useRef(0)
   const dirty = useRef(false)
   const flowCount = useRef(0)
   const returnTo = useRef<string | null>(null)
   const panel = useRef<HTMLElement>(null)
+  const focusTime = useRef(false)
 
   const load = async () => {
     const ticket = ++latest.current
@@ -119,10 +125,10 @@ export function CalendarPage() {
     return first < to && last >= from
   })
 
-  const update = (change: (copy: URLSearchParams) => void) => {
+  const update = (change: (copy: URLSearchParams) => void, replace = false) => {
     const copy = new URLSearchParams(params)
     change(copy)
-    setParams(copy)
+    setParams(copy, { replace })
   }
   const set = (copy: URLSearchParams, key: string, value: string | null | false | undefined) => {
     if (value) copy.set(key, value)
@@ -146,7 +152,7 @@ export function CalendarPage() {
     const sameCenter = view === 'month' ? monday(shown) === monday(target) : view === 'week'
     update(copy => {
       place(copy, target, visible && !sameCenter ? shown : target)
-      set(copy, 'day', view === 'agenda' && wide && 'open')
+      copy.set('day', 'open')
     })
   }
   const chooseDay = (target: string) => guard(() => { closePanelFlow(); select(target) })
@@ -157,16 +163,17 @@ export function CalendarPage() {
   const moveWeek = (weeks: number) => update(copy => place(copy, day, add(shown, weeks * 7)))
   const goToday = () => update(copy => {
     place(copy, today, today)
-    set(copy, 'day', view === 'agenda' && wide && 'open')
+    copy.set('day', 'open')
   })
   const chooseView = (next: View) => update(copy => {
     set(copy, 'view', next)
     copy.delete('at')
-    if (copy.get('day') === 'open') copy.delete('day')
+    // The agenda lists the days itself, so it starts with the day closed.
+    if (next === 'agenda') copy.delete('day')
   })
   // Closing removes the panel's controls, so focus moves back to the day in the calendar.
   const closeDay = () => {
-    update(copy => copy.set('day', 'closed'))
+    update(copy => copy.delete('day'))
     ;(document.querySelector<HTMLElement>(`.calendar-main [data-day="${day}"]`) ?? document.querySelector<HTMLElement>('[data-focus-fallback]'))?.focus()
   }
 
@@ -207,18 +214,33 @@ export function CalendarPage() {
   const common: ViewProps = { members, events, today, now, selected: closed ? null : day, onSelect: chooseDay, onOpen: openEvent }
   const omitted = (view === 'agenda' && !wide) || (view === 'week' && narrow)
   const inPanel = flow?.container === 'panel'
+
+  /** An unused day or appointment gives way to the time, without a history step. */
+  const rest = () => {
+    focusTime.current = !!flow || !!panel.current?.contains(document.activeElement)
+    returnTo.current = null
+    dirty.current = false
+    setFlow(null)
+    update(copy => copy.delete('day'), true)
+  }
+  // Only what is merely read closes by itself: the day's list and an appointment's details.
+  const restable = !omitted && !discard && (flow ? reading : !closed)
+  useIdle(restable ? account?.dayPanelSeconds ?? DEFAULT_DAY_PANEL_SECONDS : 0, rest)
+  useEffect(() => {
+    if (!closed || flow || !focusTime.current) return
+    focusTime.current = false
+    panel.current?.querySelector<HTMLElement>('[data-panel-heading]')?.focus()
+  }, [closed, flow])
   const flowView = flow && <AppointmentFlow key={flow.id} target={flow.target} members={members} container={flow.container}
-    onClose={closeFlow} onLeave={guard} onDirtyChange={value => { dirty.current = value }} onSaved={saved}
+    onClose={closeFlow} onLeave={guard} onDirtyChange={value => { dirty.current = value }} onReadingChange={setReading} onSaved={saved}
     onChanged={load} onReload={reloadOccurrence} />
 
   return <div className="calendar-page" style={dayColorStyle(account?.dayColors)}>
     <header className="calendar-header">
-      <h1 tabIndex={-1} data-focus-fallback>{periodLabel(view, shown, from, to)}</h1>
-      <div className="period-nav" role="group" aria-label="Period">
-        <IconButton label="Previous period" icon={<PreviousIcon />} onClick={() => step(-1)} />
+      <h1 tabIndex={-1} data-focus-fallback>{periodLabel(view, shown, from, to, narrow)}</h1>
+      <Stepper label="Period" previousLabel="Previous period" nextLabel="Next period" onPrevious={() => step(-1)} onNext={() => step(1)}>
         <button type="button" className="button button-secondary today-button" onClick={goToday}>Today</button>
-        <IconButton label="Next period" icon={<NextIcon />} onClick={() => step(1)} />
-      </div>
+      </Stepper>
       <div className="view-switch" role="group" aria-label="View">{views.map(({ value, label, Icon }) =>
         <IconButton key={value} label={label} icon={<Icon />} aria-pressed={view === value} onClick={() => chooseView(value)} />)}</div>
       <IconButton label="New appointment" icon={<PlusIcon />} className="primary add-button" disabled={members.length === 0} onClick={openNew} />
@@ -235,15 +257,15 @@ export function CalendarPage() {
       <button type="button" className="button button-secondary" onClick={() => setAttempt(value => value + 1)}>Retry</button></div>}
     {!loading && !error && members.length === 0 && <div className="notice notice-info" role="status">
       Add a family member before planning appointments. <Link to="/settings">Go to Settings</Link></div>}
-    {empty && members.length > 0 && <p className="empty-notice" role="status">No appointments in this period.</p>}
-    {loading && <p className="loading-notice" role="status">Loading appointments…</p>}
+    {/* Lies in the gap above the calendar: coming and going, it moves nothing. */}
+    <p className="period-status" role="status">{loading ? 'Loading appointments…' : empty && members.length > 0 ? 'No appointments in this period.' : ''}</p>
 
     <div className={`calendar-layout view-${gridView}`}>
       <div className="calendar-main">
         {loaded && !error && <>
           {gridView === 'month' && <MonthView {...common} weeks={monthWeeks(gridShown)} month={headingMonth(gridShown)} narrow={narrow}
             onMoveWeek={moveWeek} wheel={wide} />}
-          {gridView === 'week' && <WeekView {...common} days={gridDays} narrow={narrow} />}
+          {gridView === 'week' && <WeekView {...common} days={gridDays} narrow={narrow} focus={day} />}
           {gridView === 'agenda' && <AgendaView {...common} days={gridDays} />}
         </>}
       </div>

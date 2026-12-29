@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+                   xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+                   xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-4.29.xsd">
+    <changeSet id="007-add-day-panel-seconds" author="calendar-api">
+        <addColumn tableName="accounts">
+            <column name="day_panel_seconds" type="INTEGER"/>
+        </addColumn>
+        <rollback>
+            <dropColumn tableName="accounts" columnName="day_panel_seconds"/>
+        </rollback>
+    </changeSet>
+</databaseChangeLog>

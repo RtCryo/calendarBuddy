@@ -47,10 +47,24 @@ it('keeps the other sections when the account cannot be loaded, and retries', as
   const get = vi.spyOn(accountApi, 'get').mockRejectedValueOnce(new Error('offline')).mockRejectedValueOnce(new Error('offline')).mockResolvedValue(account)
   render(<AccountProvider><SettingsPage /></AccountProvider>)
   expect(await screen.findByText('Anna')).toBeInTheDocument()
-  expect(screen.getAllByRole('alert')).toHaveLength(2)
+  expect(screen.getAllByRole('alert')).toHaveLength(3)
   await userEvent.click(screen.getAllByRole('button', { name: 'Retry' })[0])
   expect(await screen.findByText('Europe/Berlin')).toBeInTheDocument()
   expect(get).toHaveBeenCalledTimes(3)
+})
+
+it('saves the pause after which the day closes and keeps the old one when that fails', async () => {
+  const save = vi.spyOn(accountApi, 'setDayPanelSeconds')
+    .mockResolvedValueOnce({ ...account, dayPanelSeconds: 120 }).mockRejectedValueOnce(new Error('offline'))
+  open()
+  const select = await screen.findByLabelText('Show time and weather after')
+  expect(select).toHaveValue('60')
+  await userEvent.selectOptions(select, '2 minutes')
+  expect(save).toHaveBeenCalledWith(120)
+  await waitFor(() => expect(select).toHaveValue('120'))
+  await userEvent.selectOptions(select, 'Never')
+  expect(await screen.findByRole('alert')).toHaveTextContent('could not be saved')
+  expect(select).toHaveValue('120')
 })
 
 it('saves a color for today and shows it as chosen', async () => {

@@ -9,11 +9,11 @@ import type { ViewProps } from './viewProps'
 
 const hourText = (hour: number) => `${String(hour).padStart(2, '0')}:00`
 
-export function WeekView({ days, narrow, members, events, today, now, selected, onSelect, onOpen }: ViewProps & { days: string[]; narrow: boolean }) {
+export function WeekView({ days, narrow, focus, members, events, today, now, selected, onSelect, onOpen }: ViewProps & { days: string[]; narrow: boolean; focus: string }) {
   const scroller = useRef<HTMLDivElement>(null)
   useLayoutEffect(() => { if (scroller.current) scroller.current.scrollTop = 7 * HOUR_HEIGHT }, [])
-  // At narrow widths the grid shows one day: the selected one, else today or the first of the week.
-  const shown = selected && days.includes(selected) ? selected : days.includes(today) ? today : days[0]
+  // At narrow widths the grid shows one day: the one in focus, else today or the first of the week.
+  const shown = days.includes(focus) ? focus : days.includes(today) ? today : days[0]
   const columns = narrow ? [shown] : days
   const minutesNow = Number(now.slice(11, 13)) * 60 + Number(now.slice(14, 16))
 
@@ -35,7 +35,7 @@ export function WeekView({ days, narrow, members, events, today, now, selected, 
           <button type="button" className="week-day-button" data-day={day} aria-pressed={day === selected} onClick={() => onSelect(day)}
             aria-label={dayName(day, today, eventsOn(events, day), members)}>
             <span>{day === today ? 'Today' : fullDate(day).slice(0, 3)}</span> <span className="day-number">{Number(day.slice(-2))}</span></button></span>)}</div>}
-      <div className="week-all-day" role="row"><strong role="rowheader" className={narrow ? 'sr-only' : ''}>All day</strong>
+      <div className="week-all-day" role="row"><strong role="rowheader">All day</strong>
         {columns.map(day => <div key={day} role="gridcell" className={dayState(day, today, null)}>
           {eventsOn(events, day).filter(event => event.allDay).map(event => <EventRow key={eventKey(event)} event={event} day={day}
             today={today} now={now} members={members} onOpen={item => onOpen(item, day)} />)}</div>)}</div>

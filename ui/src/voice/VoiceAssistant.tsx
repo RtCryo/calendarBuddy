@@ -50,17 +50,16 @@ export function VoiceAssistant() {
       if (date !== undefined) {
         if (typeof date !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(date)) throw new Error('Not a date')
         params.set('date', date)
-        // The shown period follows the date, and a closed day opens.
+        // The shown period follows the date, and the day opens.
         params.delete('at')
-        params.delete('day')
-      }
+        params.set('day', 'open')
+      // Without a date, the agenda starts with the day closed.
+      } else if (view === 'agenda') params.delete('day')
       if (typeof view === 'string' && VIEWS.includes(view)) params.set('view', view)
       if (typeof member === 'number') {
         if (member > 0) params.set('member', String(member))
         else params.delete('member')
       }
-      // Beside the agenda the day starts closed, so showing a date has to open it.
-      if (date !== undefined && params.get('view') === 'agenda') params.set('day', 'open')
       void current.current.navigate({ pathname: '/calendar', search: params.toString() })
     }
 

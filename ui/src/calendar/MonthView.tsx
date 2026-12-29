@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type CSSProperties } from 'react'
 import type { Member } from '../api/calendar'
-import { appearance, eventKey, eventName, isOver } from './appearance'
+import { appearance, eventKey, isOver } from './appearance'
 import { add, fullDate, timeLabel, weekdayNames } from './dates'
 import { dayName, dayState } from './dayName'
 import { eventsOn, layoutCompactWeek, layoutWeek, type Lane, type WeekLayout } from './layout'
@@ -32,19 +32,19 @@ type WeekProps = ViewProps & {
 
 const shortMonth = (day: string) => fullDate(day).split(' ')[2].slice(0, 3)
 
-function Entry({ item, day, members, now, onOpen }: { item: Lane; day: string; members: Member[]; now: string; onOpen: ViewProps['onOpen'] }) {
+/** An appointment in a cell, for reading only: a click falls through to the day, whose panel opens it. */
+function Entry({ item, members, now }: { item: Lane; members: Member[]; now: string }) {
   const { event, bar } = item
   const { people, everyone, tone } = appearance(event, members)
-  return <button type="button" data-event={eventKey(event)} aria-label={eventName(event, day, members)} title={event.title} onClick={() => onOpen(event, day)}
-    className={`lane ${bar ? 'bar' : 'entry'} ${tone}${isOver(event, now) ? ' over' : ''}`}
+  return <span data-entry={eventKey(event)} className={`lane ${bar ? 'bar' : 'entry'} ${tone}${isOver(event, now) ? ' over' : ''}`}
     style={{ '--row': item.row, '--span': item.to - item.from + 1 } as CSSProperties}>
     <Markers people={people} everyone={everyone} />
     {!bar && <span className="entry-time">{timeLabel(event)}</span>}
     <span className="entry-title">{event.title}{event.recurring && <span aria-hidden="true"> ↻</span>}</span>
-  </button>
+  </span>
 }
 
-function Week({ week, month, compact, narrow, members, events, today, now, selected, onSelect, onOpen, onKey }: WeekProps) {
+function Week({ week, month, compact, narrow, members, events, today, now, selected, onSelect, onKey }: WeekProps) {
   const [row, rows] = useRows()
   const small = compact && !narrow ? layoutCompactWeek(week, events) : null
   const layout: WeekLayout | null = narrow || small ? null : layoutWeek(week, events, rows)
@@ -70,7 +70,7 @@ function Week({ week, month, compact, narrow, members, events, today, now, selec
             .map(member => <span key={member.id} className={`dot member-${member.color}`} />)}</span>}
         </button>
         {items.filter(item => item.from === index).map(item =>
-          <Entry key={eventKey(item.event)} item={item} day={day} members={members} now={now} onOpen={onOpen} />)}
+          <Entry key={eventKey(item.event)} item={item} members={members} now={now} />)}
         {summary && <span className="lane summary" aria-hidden="true">
           <Markers people={members.filter(member => summary.some(event => event.participantIds.includes(member.id)))} everyone={false} />
           {summary.length} events</span>}

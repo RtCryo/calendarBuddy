@@ -136,6 +136,25 @@ class AccountSettingsApiTest {
     }
 
     @Test
+    void storesTheDayPanelPauseAndRejectsValuesOutOfRange() throws Exception {
+        String path = "/api/account/day-panel";
+        UUID family = UUID.randomUUID();
+        assertThat(call("PUT", path, null, "{\"seconds\":30}").statusCode()).isEqualTo(401);
+        assertThat(account(family)).contains("\"dayPanelSeconds\":60");
+        assertThat(call("PUT", path, family, "{\"seconds\":0}").statusCode()).isEqualTo(200);
+        assertThat(account(family)).contains("\"dayPanelSeconds\":0");
+        assertThat(call("PUT", path, family, "{\"seconds\":120}").statusCode()).isEqualTo(200);
+        for (String body :
+                new String[] {"{}", "{\"seconds\":5}", "{\"seconds\":-1}", "{\"seconds\":3601}"}) {
+            HttpResponse<String> reply = call("PUT", path, family, body);
+            assertThat(reply.statusCode()).as(body).isEqualTo(400);
+            assertThat(reply.body()).contains("\"seconds\":");
+        }
+        assertThat(account(family)).contains("\"dayPanelSeconds\":120");
+        assertThat(account(UUID.randomUUID())).contains("\"dayPanelSeconds\":60");
+    }
+
+    @Test
     void rejectsUnknownMissingAndSharedDayColorsAndKeepsTheStoredOnes() throws Exception {
         UUID family = UUID.randomUUID();
         call("PUT", COLORS, family, colors("gray", "teal", "white", "teal"));

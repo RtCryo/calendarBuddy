@@ -33,7 +33,7 @@ const timeOf = (value: string | null) => (value ?? '').split('T')[1] ?? ''
  * Details, editor, and follow-up steps of one appointment. It knows nothing about its container:
  * the day panel renders it in place of the day, the dialog below the breakpoint.
  */
-export function AppointmentFlow({ target, members, container, onClose, onLeave, onDirtyChange, onSaved, onChanged, onReload }: {
+export function AppointmentFlow({ target, members, container, onClose, onLeave, onDirtyChange, onReadingChange, onSaved, onChanged, onReload }: {
   target: FlowTarget
   members: Member[]
   container: 'panel' | 'dialog'
@@ -41,6 +41,8 @@ export function AppointmentFlow({ target, members, container, onClose, onLeave, 
   /** Leaves the current step through `action`, after asking when unsaved input would be lost. */
   onLeave: (action: () => void) => void
   onDirtyChange: (dirty: boolean) => void
+  /** Whether only the details are shown, so that nothing is lost when an unused page closes them. */
+  onReadingChange: (reading: boolean) => void
   /** After saving, with the day on which the appointment starts. */
   onSaved: (day: string) => void
   onChanged: () => Promise<unknown>
@@ -196,6 +198,12 @@ export function AppointmentFlow({ target, members, container, onClose, onLeave, 
   useEffect(() => { report.current = onDirtyChange })
   useEffect(() => { report.current(dirty) }, [dirty])
   useEffect(() => () => report.current(false), [])
+
+  const reading = step === 'details' && !busy
+  const reportReading = useRef(onReadingChange)
+  useEffect(() => { reportReading.current = onReadingChange })
+  useEffect(() => { reportReading.current(reading) }, [reading])
+  useEffect(() => () => reportReading.current(false), [])
 
   // Focus moves into every newly shown step.
   useEffect(() => {
