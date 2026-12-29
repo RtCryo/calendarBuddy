@@ -109,7 +109,7 @@ The breadcrumb repeats the active navigation entry, and the product name is in t
 
 ### 13. Room for the voice button
 
-calendarBuddy sets the CSS custom properties that the root contract [`homebuddy-voice`](../../../../../openspec/changes/refine-voice-button-placement/specs/homebuddy-voice/spec.md) offers for the button's distances and its reserve: 56 px from the right and 38 px from the bottom above 1200 px, so the button lies in the panel's corner, 18 and 28 px on narrow screens, and a reserve of 0. In return, the scrolling part of the day panel and, at 1200 px or less, the page get 88 px of padding at their end. With an older voiceBuddy the properties have no effect and the strip stays.
+calendarBuddy sets the CSS custom properties that the root contract [`homebuddy-voice`](../../../../../openspec/changes/archive/2026-12-29-refine-voice-button-placement/specs/homebuddy-voice/spec.md) offers for the button's distances and its reserve: 56 px from the right and 38 px from the bottom above 1200 px, so the button lies in the panel's corner, 18 and 28 px on narrow screens, and a reserve of 0. In return, the scrolling part of the day panel and, at 1200 px or less, the page get 88 px of padding at their end. With an older voiceBuddy the properties have no effect and the strip stays.
 
 ### 14. Today moves at midnight
 
