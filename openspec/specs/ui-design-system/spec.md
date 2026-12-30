@@ -1,7 +1,7 @@
 # ui-design-system Specification
 
 ## Purpose
-Keeps calendarBuddy visually consistent with finanzBuddy while giving it a recognizable identity, and defines the calendar-specific patterns.
+Maintains the design-system reference that all homeBuddy UIs share, gives calendarBuddy a recognizable identity, and defines the calendar-specific patterns.
 
 ## Requirements
 

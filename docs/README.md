@@ -3,7 +3,7 @@
 - [Architecture](ARCHITECTURE.md)
 - [API entry point](../calendar-api/README.md)
 - [UI entry point](../ui/README.md)
-- [UI design system](../ui/DESIGN_SYSTEM.md)
+- [UI design system](../ui/DESIGN_SYSTEM.md), the shared reference of all homeBuddy UIs ([change](../openspec/changes/publish-shared-ui-reference/proposal.md), [capability](../openspec/specs/ui-design-system/spec.md), [styles](../ui/src/index.css), [components](../ui/src/components/))
 - [Calendar API source](../calendar-api/src/main/java/com/calendarbuddy/api/appointment/AppointmentController.java)
 - [Archived change: add-calendar-buddy](../openspec/changes/archive/2026-11-05-add-calendar-buddy/proposal.md)
 - [Archived change: adopt-calendar-central-stack](../openspec/changes/archive/2026-12-05-adopt-calendar-central-stack/proposal.md)
