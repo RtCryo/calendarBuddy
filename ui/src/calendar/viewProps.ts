@@ -2,6 +2,8 @@ import type { Appointment, Member } from '../api/calendar'
 
 export type ViewProps = {
   members: Member[]
+  /** The color key of appointments without participants. */
+  generalColor: string
   events: Appointment[]
   today: string
   /** Account-zone `YYYY-MM-DDTHH:mm` of the current time. */

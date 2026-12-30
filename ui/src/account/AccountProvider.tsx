@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState, type ReactNode } from 'react'
 import { accountApi, type Account } from '../api/calendar'
 import { setAccountZone } from '../calendar/dates'
+import { useDataChanged } from '../voice/changes'
 import { AccountContext } from './context'
 
 /**
@@ -15,6 +16,8 @@ export function AccountProvider({ children }: { children: ReactNode }) {
     setAccount(loaded)
   }).catch(() => undefined), [])
   useEffect(() => { void reload().finally(() => setReady(true)) }, [reload])
+  // Settings can change by voice too. The pages stay rendered, so nothing typed is lost.
+  useDataChanged(() => void reload())
   return <AccountContext.Provider value={{ account, setAccount, reload }}>
     {ready ? children : <p role="status">Loading your workspace…</p>}
   </AccountContext.Provider>

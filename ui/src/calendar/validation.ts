@@ -1,7 +1,7 @@
 import type { AppointmentInput } from '../api/calendar'
 import { add, parse } from './dates'
 
-export type Errors = Partial<Record<'title' | 'participants' | 'start' | 'end' | 'interval' | 'weekdays' | 'until' | 'count', string>>
+export type Errors = Partial<Record<'title' | 'start' | 'end' | 'interval' | 'weekdays' | 'until' | 'count', string>>
 
 const MINUTE = 60000
 /** A local date-time with both its date and its time. */
@@ -11,7 +11,6 @@ const complete = (value: string | null): value is string => /^\d{4}-\d{2}-\d{2}T
 export function validate(draft: AppointmentInput): Errors {
   const errors: Errors = {}
   if (!draft.title.trim()) errors.title = 'Enter a title.'
-  if (draft.participantIds.length === 0) errors.participants = 'Choose at least one participant.'
 
   let startDay = ''
   if (draft.allDay) {

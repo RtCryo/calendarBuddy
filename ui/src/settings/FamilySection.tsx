@@ -1,13 +1,20 @@
 import { useCallback, useEffect, useState } from 'react'
-import { calendarApi, colors, familyApi, type Member, type RemovalImpact } from '../api/calendar'
+import { useAccount } from '../account/context'
+import { calendarApi, colors, familyApi, GRAPHITE, type Member, type RemovalImpact } from '../api/calendar'
 import { add, initials, today } from '../calendar/dates'
 import { colorName } from '../calendar/dayColors'
 import { Dialog } from '../components/Dialog'
 import { IconButton } from '../components/IconButton'
-import { CheckIcon, CloseIcon, EditIcon, PlusIcon, TrashIcon } from '../components/Icons'
+import { CalendarIcon, CloseIcon, EditIcon, PlusIcon, TrashIcon } from '../components/Icons'
 import { useDataChanged } from '../voice/changes'
+import { ColorChoices } from './ColorChoices'
+import { GeneralColorDialog } from './GeneralColorDialog'
+import { SectionError } from './SectionError'
 
 export function FamilySection() {
+  const { account } = useAccount()
+  const generalColor = account?.generalColor ?? GRAPHITE
+  const [choosing, setChoosing] = useState(false)
   const [members, setMembers] = useState<Member[]>([])
   const [counts, setCounts] = useState<Record<number, number>>({})
   const [loading, setLoading] = useState(true)
@@ -84,15 +91,24 @@ export function FamilySection() {
         onClick={() => openEditor('new')} /></header>
     {failed ? <div role="alert" className="notice notice-error">Family members could not be loaded.
       <button type="button" className="button button-secondary" onClick={() => void reload()}>Retry</button></div>
-      : loading ? <p role="status">Loading family members…</p> : members.length === 0
-        ? <div className="section-empty"><h3>Your family starts here</h3><p>Add a member to plan appointments.</p>
-            <button type="button" className="button button-primary" onClick={() => openEditor('new')}>Add your first member</button></div>
-        : <ul className="settings-rows">{members.map(member => <li key={member.id}>
+      : loading ? <p role="status">Loading family members…</p> : <>
+        {members.length === 0 && <div className="section-empty"><h3>Your family starts here</h3><p>Members let you assign appointments to a person.</p>
+          <button type="button" className="button button-primary" onClick={() => openEditor('new')}>Add your first member</button></div>}
+        <ul className="settings-rows">{members.map(member => <li key={member.id}>
           <span className={`row-badge member-${member.color}`} aria-hidden="true">{initials(member.name)}</span>
           <span className="row-text"><strong>{member.name}</strong><small>{counts[member.id] ?? 0} upcoming</small></span>
           <IconButton label={`Edit ${member.name}`} icon={<EditIcon />} className="quiet" onClick={() => openEditor(member)} />
           <IconButton label={`Remove ${member.name}`} icon={<TrashIcon />} className="quiet danger-text" onClick={() => void askRemove(member)} />
-        </li>)}</ul>}
+        </li>)}
+          {account && <li>
+            <span className={`row-badge member-${generalColor}`} aria-hidden="true"><CalendarIcon size={16} /></span>
+            <span className="row-text"><strong>General</strong><small>Without participants, {colorName(generalColor).toLowerCase()}</small></span>
+            <IconButton label="Change color for general appointments" icon={<EditIcon />} className="quiet" onClick={() => setChoosing(true)} />
+          </li>}</ul>
+        {!account && <SectionError message="The color of general appointments could not be loaded." />}
+      </>}
+
+    {choosing && <GeneralColorDialog chosen={generalColor} members={members} onClose={() => setChoosing(false)} />}
 
     {editing && <Dialog labelledBy="member-dialog-title" onClose={() => setEditing(null)}>
       <div className="dialog-header"><h2 id="member-dialog-title">{editing === 'new' ? 'Add family member' : `Edit ${editing.name}`}</h2>
@@ -100,10 +116,7 @@ export function FamilySection() {
       <form onSubmit={event => void save(event)} noValidate>
         {error && <p role="alert" className="error-message">{error}</p>}
         <label className="field">Name<input autoFocus maxLength={100} value={name} onChange={event => setName(event.target.value)} required /></label>
-        <fieldset className="color-choices"><legend>Color</legend>{colors.map(choice => <label key={choice} className="color-choice">
-          <input type="radio" name="member-color" value={choice} checked={color === choice} onChange={() => setColor(choice)} />
-          <span className={`choice-swatch member-${choice}`} aria-hidden="true">{color === choice && <CheckIcon size={16} />}</span>
-          {colorName(choice)}</label>)}</fieldset>
+        <ColorChoices choices={colors} chosen={color} onChoose={setColor} />
         <div className="dialog-actions"><button type="button" className="button button-secondary" onClick={() => setEditing(null)}>Cancel</button>
           <button className="button button-primary" disabled={busy}>Save</button></div></form></Dialog>}
     {removing && <Dialog labelledBy="remove-title" onClose={() => setRemoving(null)}>

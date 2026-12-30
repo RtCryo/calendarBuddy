@@ -114,7 +114,7 @@ html { scrollbar-gutter:stable; } * { box-sizing:border-box; } body { min-width:
 
 :where(h1,h2,h3) { font-weight:700; }
 /* Member colors. */
-.member-indigo { --member-color:#4f46b8; } .member-teal { --member-color:#116653; } .member-coral { --member-color:#ad3d2d; } .member-rose { --member-color:#a53059; } .member-amber { --member-color:#895500; } .member-sky { --member-color:#216493; } .member-violet { --member-color:#70449a; } .member-slate { --member-color:#46556c; }
+.member-indigo { --member-color:#4f46b8; } .member-teal { --member-color:#116653; } .member-coral { --member-color:#ad3d2d; } .member-rose { --member-color:#a53059; } .member-amber { --member-color:#895500; } .member-sky { --member-color:#216493; } .member-violet { --member-color:#70449a; } .member-slate { --member-color:#46556c; } .member-graphite { --member-color:#1e2a4a; }
 .member-badge { display:inline-flex; align-items:center; gap:6px; vertical-align:middle; }
 .member-initials,.row-badge { display:inline-grid; flex:0 0 auto; place-items:center; min-width:20px; height:20px; border:1px solid var(--member-color); border-radius:10px; padding:0 4px; background:var(--member-color); color:white; font-size:10px; font-weight:700; line-height:1; }
 .member-name { font-size:13px; }
@@ -154,7 +154,7 @@ html { scrollbar-gutter:stable; } * { box-sizing:border-box; } body { min-width:
 .detail-members { display:flex; flex-wrap:wrap; gap:10px; } .detail-notes { white-space:pre-wrap; }
 .form-times { display:grid; grid-template-columns:repeat(auto-fit,minmax(110px,1fr)); gap:10px; } .form-times .field:first-child { grid-column:1 / -1; }
 .flow-dialog .form-times { grid-template-columns:1.3fr 1fr 1fr; } .flow-dialog .form-times .field:first-child { grid-column:auto; }
-.participant-choices,.weekday-choices { display:flex; min-width:0; flex-wrap:wrap; gap:8px; margin:0; border:0; padding:0; } .participant-choices legend,.weekday-choices legend { margin-bottom:8px; font-size:13px; font-weight:600; } .participant-choices .field-error { width:100%; }
+.participant-choices,.weekday-choices { display:flex; min-width:0; flex-wrap:wrap; gap:8px; margin:0; border:0; padding:0; } .participant-choices legend,.weekday-choices legend { margin-bottom:8px; font-size:13px; font-weight:600; } .field-hint { width:100%; color:var(--color-text-muted); font-size:12px; }
 .member-pill { position:relative; display:inline-flex; min-height:44px; align-items:center; gap:6px; border:1px solid var(--color-control-border); border-radius:22px; padding:0 14px 0 10px; cursor:pointer; }
 .member-pill input { position:absolute; inset:0; width:100%; height:100%; margin:0; opacity:0; cursor:pointer; }
 .member-pill:has(input:checked) { border:2px solid var(--color-primary); background:var(--color-primary-soft-surface); padding:0 13px 0 9px; font-weight:600; }
@@ -173,7 +173,7 @@ html { scrollbar-gutter:stable; } * { box-sizing:border-box; } body { min-width:
 .color-choice input { position:absolute; inset:0; width:100%; height:100%; margin:0; opacity:0; cursor:inherit; }
 .color-choice:has(input:checked) { border:2px solid var(--color-primary); padding:9px 3px; background:var(--color-primary-soft-surface); font-weight:700; }
 .color-choice:has(input:focus-visible) { outline:var(--focus-outline); outline-offset:2px; }
-.color-choice.unavailable { border-style:dashed; cursor:not-allowed; } .color-choice.unavailable .tone-swatch { opacity:.45; } .color-choice small { color:var(--color-text-muted); font-size:11px; font-weight:400; }
+.color-choice.unavailable { border-style:dashed; cursor:not-allowed; } .color-choice.unavailable .tone-swatch { opacity:.45; } .color-choice small { min-width:0; max-width:100%; overflow-wrap:anywhere; color:var(--color-text-muted); font-size:11px; font-weight:400; }
 .choice-swatch { display:grid; width:28px; height:28px; place-items:center; border-radius:50%; background:var(--member-color); color:white; }
 .tone-swatch { display:grid; width:48px; height:32px; place-items:center; border:1px solid var(--color-border); border-radius:8px; background:var(--swatch); } .tone-swatch span { display:grid; width:20px; height:20px; place-items:center; border-radius:50%; background:var(--dot); color:white; }
 .sample { display:block; width:44px; height:40px; flex:0 0 auto; border:1px solid var(--color-border); border-radius:8px; padding:3px; font-size:12px; }

@@ -338,8 +338,10 @@ public class AppointmentService {
             bad("location: at most 200 characters");
         if (request.notes() != null && request.notes().length() > 2000)
             bad("notes: at most 2000 characters");
-        if (request.participantIds() == null || request.participantIds().isEmpty())
-            bad("participantIds: at least one required");
+        // Empty means general. A missing list is an error, so an update that forgets it cannot
+        // remove everybody.
+        if (request.participantIds() == null)
+            bad("participantIds: required; send an empty list for a general appointment");
         for (Long memberId : request.participantIds()) {
             if (memberId == null || !members.existsByIdAndAccountId(memberId, accountId))
                 notFound();

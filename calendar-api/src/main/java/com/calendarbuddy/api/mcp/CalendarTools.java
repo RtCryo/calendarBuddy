@@ -1,6 +1,7 @@
 package com.calendarbuddy.api.mcp;
 
 import com.calendarbuddy.api.account.AccountPrincipal;
+import com.calendarbuddy.api.account.AccountSettingsService;
 import com.calendarbuddy.api.member.FamilyMemberService;
 import io.modelcontextprotocol.server.McpStatelessServerFeatures.SyncToolSpecification;
 import io.modelcontextprotocol.spec.McpSchema.CallToolResult;
@@ -50,6 +51,7 @@ class CalendarTools {
             AppointmentTools appointments,
             MemberTools members,
             FamilyMemberService family,
+            AccountSettingsService settings,
             JsonMapper json) {
         Map<String, Object> text = Map.of("type", "string");
         Map<String, Object> flag = Map.of("type", "boolean");
@@ -59,9 +61,32 @@ class CalendarTools {
                 described(
                         "string",
                         "Local time as YYYY-MM-DDTHH:mm, or a date as YYYY-MM-DD for all day");
-        Map<String, Object> ids =
-                Map.of("type", "array", "items", id, "description", "Family member ids");
+        String who =
+                "Family member ids. For the whole family, pass the id of every member. When the user means a person"
+                        + " who matches no member, ask who is meant.";
+        Map<String, Object> newIds =
+                Map.of(
+                        "type",
+                        "array",
+                        "items",
+                        id,
+                        "description",
+                        who
+                                + " When the user names nobody, leave this out and do not ask who takes part: the"
+                                + " appointment is then general. A member selected on the page does not count as named.");
+        Map<String, Object> changedIds =
+                Map.of(
+                        "type",
+                        "array",
+                        "items",
+                        id,
+                        "description",
+                        who
+                                + " Replaces all participants. An empty list removes everybody and makes the appointment"
+                                + " general; leave this out unless the user wants to change who takes part.");
         Map<String, Object> color = Map.of("type", "string", "enum", MemberTools.COLORS);
+        List<String> generalColors = new ArrayList<>(List.of(AccountSettingsService.GRAPHITE));
+        generalColors.addAll(MemberTools.COLORS);
         Map<String, Object> recurrence =
                 object(
                         properties(
@@ -121,7 +146,7 @@ class CalendarTools {
                         "notes",
                         text,
                         "participantIds",
-                        ids,
+                        newIds,
                         "recurrence",
                         recurrence);
         Map<String, Object> change =
@@ -134,6 +159,7 @@ class CalendarTools {
                                         "string",
                                         "Required for a repeating appointment: its occurrenceDate from find_appointments")));
         change.putAll(fields);
+        change.put("participantIds", changedIds);
         Map<String, Object> boundChange = new LinkedHashMap<>(change);
         boundChange.put("version", id);
         Map<String, Object> target =
@@ -185,18 +211,19 @@ class CalendarTools {
                 tool(
                         json,
                         "get_context",
-                        "The current date and time, the time zone, and the family members.",
+                        "The current date and time, the time zone, the family members, and the color of general appointments.",
                         Kind.READ,
                         null,
                         object(Map.of(), List.of(), null),
-                        (account, arguments) -> context(account, family)));
+                        (account, arguments) -> context(account, family, settings)));
         tools.add(
                 tool(
                         json,
                         "find_appointments",
                         "Find appointments between two dates (inclusive, at most 100 days), optionally by text or family member."
                                 + " Without to, only the day from is searched. To find an appointment named without a date,"
-                                + " search from today with to 99 days later.",
+                                + " search from today with to 99 days later. General appointments, which have no participants,"
+                                + " are found only without memberId.",
                         Kind.READ,
                         null,
                         object(
@@ -208,7 +235,9 @@ class CalendarTools {
                 tool(
                         json,
                         "create_appointment",
-                        "Create an appointment. Without end it lasts one hour. Leave participantIds out when the family has one member.",
+                        "Create an appointment. Without end it lasts one hour. Without participants it is a general appointment,"
+                                + " which belongs to the family as a whole, such as a delivery; one for the whole family has every"
+                                + " member as participant instead.",
                         Kind.CHANGE,
                         "none",
                         object(fields, List.of("title", "start"), null),
@@ -301,16 +330,35 @@ class CalendarTools {
                         null,
                         object(properties("memberId", id), List.of("memberId"), null),
                         members::previewRemove));
+        tools.add(
+                tool(
+                        json,
+                        "set_general_color",
+                        "Change the color that all general appointments, those without participants, share.",
+                        Kind.CHANGE,
+                        "none",
+                        object(
+                                properties(
+                                        "color", Map.of("type", "string", "enum", generalColors)),
+                                List.of("color"),
+                                null),
+                        (account, arguments) ->
+                                Map.of(
+                                        "generalColor",
+                                        AccountSettingsService.generalColor(
+                                                settings.setGeneralColor(
+                                                        account.id(), arguments.text("color"))))));
         return tools;
     }
 
     private static Map<String, Object> context(
-            AccountPrincipal account, FamilyMemberService family) {
+            AccountPrincipal account, FamilyMemberService family, AccountSettingsService settings) {
         ZonedDateTime now = ZonedDateTime.now(ZoneId.of(account.timeZone()));
         return Map.of(
                 "now", DateTimeFormatter.ofPattern("yyyy-MM-dd'T'HH:mm").format(now),
                 "weekday", now.getDayOfWeek().getDisplayName(TextStyle.FULL, Locale.ENGLISH),
                 "timeZone", account.timeZone(),
+                "generalColor", AccountSettingsService.generalColor(settings.find(account.id())),
                 "familyMembers",
                         family.list(account.id()).stream()
                                 .map(

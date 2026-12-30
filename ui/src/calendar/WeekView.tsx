@@ -1,15 +1,15 @@
 import { useLayoutEffect, useRef } from 'react'
 import { appearance, eventKey, eventName, isOver, memberFill } from './appearance'
 import { fullDate, timeLabel, toLocal } from './dates'
-import { dayName, dayState, participants } from './dayName'
+import { dayName, dayState } from './dayName'
 import { EventRow } from './EventRow'
 import { eventsOn, HOUR_HEIGHT, layoutDay } from './layout'
-import { MemberDots } from './MemberMarkers'
+import { DayDots } from './MemberMarkers'
 import type { ViewProps } from './viewProps'
 
 const hourText = (hour: number) => `${String(hour).padStart(2, '0')}:00`
 
-export function WeekView({ days, narrow, focus, members, events, today, now, selected, onSelect, onOpen }: ViewProps & { days: string[]; narrow: boolean; focus: string }) {
+export function WeekView({ days, narrow, focus, members, generalColor, events, today, now, selected, onSelect, onOpen }: ViewProps & { days: string[]; narrow: boolean; focus: string }) {
   const scroller = useRef<HTMLDivElement>(null)
   useLayoutEffect(() => { if (scroller.current) scroller.current.scrollTop = 7 * HOUR_HEIGHT }, [])
   // At narrow widths the grid shows one day: the one in focus, else today or the first of the week.
@@ -25,7 +25,7 @@ export function WeekView({ days, narrow, focus, members, events, today, now, sel
         aria-label={dayName(day, today, dayEvents, members, true)}>
         <span>{day === today ? 'Today' : fullDate(day).slice(0, 3)}</span>
         <span className="day-number">{Number(day.slice(-2))}</span>
-        <MemberDots members={participants(dayEvents, members)} />
+        <DayDots events={dayEvents} members={members} generalColor={generalColor} />
       </button>
     })}</div>}
     <div className={`week-wrap surface${narrow ? ' single' : ''}`} role="group" aria-label="Week calendar">
@@ -37,7 +37,7 @@ export function WeekView({ days, narrow, focus, members, events, today, now, sel
       <div className="week-all-day" role="row"><strong role="rowheader">All day</strong>
         {columns.map(day => <div key={day} role="gridcell" className={dayState(day, today, null)}>
           {eventsOn(events, day).filter(event => event.allDay).map(event => <EventRow key={eventKey(event)} event={event} day={day}
-            today={today} now={now} members={members} onOpen={item => onOpen(item, day)} />)}</div>)}</div>
+            today={today} now={now} members={members} generalColor={generalColor} onOpen={item => onOpen(item, day)} />)}</div>)}</div>
       <div className="hour-scroll" ref={scroller} tabIndex={0} aria-label="Hourly schedule, scrolls vertically" role="region">
         <div className="hour-grid">{Array.from({ length: 24 }, (_, hour) => <div className="hour-row" key={hour}>
           <span>{hourText(hour)}</span>
@@ -48,7 +48,7 @@ export function WeekView({ days, narrow, focus, members, events, today, now, sel
             <div key={eventKey(event)} className="week-event-position"
               style={{ top: `${start / 60 * HOUR_HEIGHT}px`, height: `${Math.max(28, (end - start) / 60 * HOUR_HEIGHT)}px`, left: `${column / width * 100}%`, width: `${100 / width}%` }}>
               <button type="button" data-event={eventKey(event)} className={`appointment block${day < today || isOver(event, now) ? ' over' : ''}`}
-                style={memberFill(appearance(event, members).colors)} aria-label={eventName(event, day, members)} onClick={() => onOpen(event, day)}>
+                style={memberFill(appearance(event, members, generalColor).colors)} aria-label={eventName(event, day, members)} onClick={() => onOpen(event, day)}>
                 <span className="entry-title">{event.title}{event.recurring && <span aria-hidden="true"> ↻</span>}</span>
                 <span className="entry-time">{timeLabel(event)}–{toLocal(event.endAt).slice(11)}</span>
               </button></div>)}

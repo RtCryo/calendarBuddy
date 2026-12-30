@@ -1,17 +1,23 @@
 import type { CSSProperties } from 'react'
-import type { Appointment, Member } from '../api/calendar'
+import { GRAPHITE, type Appointment, type Member } from '../api/calendar'
 import { spanOf, timeLabel, toLocal, fullDate, dayMonth } from './dates'
 import { solids } from './dayColors'
 
-/** The fill of an appointment without a known participant: neither a member color nor the action color. */
-const NEUTRAL = 'var(--color-text-strong)'
+/** An appointment without participants belongs to the family as a whole. */
+export const isGeneral = (event: Pick<Appointment, 'participantIds'>) => event.participantIds.length === 0
 
-/** Participants in the family's order, and their distinct colors in the same order. */
-export function appearance(event: Appointment, members: Member[]) {
-  const people = members.filter(member => event.participantIds.includes(member.id))
+const peopleOf = (event: Appointment, members: Member[]) => members.filter(member => event.participantIds.includes(member.id))
+
+/**
+ * Participants in the family's order, and their distinct colors in the same order. A general
+ * appointment has the family's color for these, and one whose participants are unknown is graphite.
+ */
+export function appearance(event: Appointment, members: Member[], generalColor: string) {
+  const people = peopleOf(event, members)
+  const general = isGeneral(event)
   const everyone = members.length > 2 && people.length === members.length
   const colors = [...new Set(people.map(member => solids[member.color]))]
-  return { people, everyone, colors: colors.length ? colors : [NEUTRAL] }
+  return { people, everyone, general, colors: colors.length ? colors : [(general && solids[generalColor]) || solids[GRAPHITE]] }
 }
 
 /** Equal parts with hard edges, one per color, with a white line of the given width between them. */
@@ -33,10 +39,10 @@ export const memberFill = (colors: string[]) =>
   ({ '--fill': parts(115, colors, 1), '--outline': parts(90, colors, 0) }) as CSSProperties
 
 export function eventName(event: Appointment, day: string, members: Member[]) {
-  const { people } = appearance(event, members)
+  const people = peopleOf(event, members)
   const [first, last] = spanOf(event)
   return `${fullDate(day)}, ${timeLabel(event)}, ${event.title}${last !== first ? `, until ${dayMonth(last)}` : ''}${
-    people.length ? `, with ${people.map(member => member.name).join(' and ')}` : ''}${event.recurring ? ', repeats' : ''}`
+    people.length ? `, with ${people.map(member => member.name).join(' and ')}` : isGeneral(event) ? ', general' : ''}${event.recurring ? ', repeats' : ''}`
 }
 
 export const eventKey = (event: Appointment) => `${event.appointmentId}-${event.occurrenceDate}`
