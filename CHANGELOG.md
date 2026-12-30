@@ -1,5 +1,16 @@
 # Changelog
 
+## [3.0.0](https://github.com/RtCryo/calendarBuddy/compare/v2.5.0...v3.0.0) (2026-12-30)
+
+
+### ⚠ BREAKING CHANGES
+
+* sign in through authBuddy and stay signed in ([#71](https://github.com/RtCryo/calendarBuddy/issues/71))
+
+### Features
+
+* sign in through authBuddy and stay signed in ([#71](https://github.com/RtCryo/calendarBuddy/issues/71)) ([f2dd809](https://github.com/RtCryo/calendarBuddy/commit/f2dd809350bc27aeab921f6428b9593e627dd008))
+
 ## [2.5.0](https://github.com/RtCryo/calendarBuddy/compare/v2.4.0...v2.5.0) (2026-12-30)
 
 
