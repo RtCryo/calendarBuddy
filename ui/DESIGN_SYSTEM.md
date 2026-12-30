@@ -366,7 +366,7 @@ Every appointment in the month, week, agenda, and day panel has the class `appoi
 | Hovered | A layer of black at 15 % over a fill; the soft surface in an ended one |
 | Focused | The shared outline, set apart from the fill by 2 px of white; in the week it lies inside |
 
-All appointments have the 1.5 px border, transparent over a fill, so nothing moves when one ends. The line between parts is no wider, because it crosses the title.
+All appointments have the 1.5 px border, transparent over a fill, so nothing moves when one ends. In the week they also have a white edge of 1 px, which separates short appointments that follow each other. The line between parts is no wider, because it crosses the title.
 
 | Pair | Lowest value |
 |---|---|

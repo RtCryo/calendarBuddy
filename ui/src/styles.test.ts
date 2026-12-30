@@ -25,6 +25,7 @@ it('draws every appointment from its fill, darkens the passed share, and outline
   expect(rule('.appointment.over')).toMatch(/var\(--outline\); background-clip:padding-box,border-box/)
   expect(rule('.appointment:hover')).toContain('--shade:')
   expect(rule('.appointment.over:hover')).toContain('--paper:')
+  expect(rule('.block')).toContain('box-shadow:0 0 0 1px white')
   expect(rule('.appointment:focus-visible')).toContain('box-shadow:0 0 0 2px white')
   expect(rule('.week-wrap .appointment:focus-visible')).toContain('outline-offset:-3px; box-shadow:inset 0 0 0 4px white')
 })

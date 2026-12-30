@@ -255,7 +255,8 @@ html { scrollbar-gutter:stable; } * { box-sizing:border-box; } body { min-width:
 .hour-cell { position:relative; min-width:0; border-bottom:1px solid var(--grid-line); border-left:1px solid var(--grid-line); } .hour-cell>button { position:absolute; inset:0; width:100%; border:0; background:transparent; }
 .week-events-layer { position:absolute; inset:0 0 auto 56px; display:grid; height:1488px; grid-template-columns:repeat(7,minmax(0,1fr)); pointer-events:none; } .single .week-events-layer { grid-template-columns:minmax(0,1fr); }
 .week-events-day { position:relative; min-width:0; } .week-event-position { position:absolute; min-width:0; padding:1px; pointer-events:auto; }
-.block { display:flex; width:100%; height:100%; flex-direction:column; align-items:flex-start; gap:2px; overflow:hidden; border-radius:8px; padding:3px 6px; font-size:12px; text-align:left; overflow-wrap:anywhere; }
+/* A short block is higher than its time and can lie over the next one; its white edge sets them apart. */
+.block { display:flex; width:100%; height:100%; flex-direction:column; align-items:flex-start; gap:2px; overflow:hidden; border-radius:8px; box-shadow:0 0 0 1px white; padding:3px 6px; font-size:12px; text-align:left; overflow-wrap:anywhere; }
 .block>* { flex:0 0 auto; max-width:100%; }
 .now-line { position:absolute; z-index:2; right:0; left:0; height:2px; background:var(--color-primary); box-shadow:0 0 0 1px white; } .now-line::before { position:absolute; top:-4px; left:-5px; width:10px; height:10px; border-radius:50%; background:var(--color-primary); content:''; }
 .week-strip { display:grid; grid-template-columns:repeat(7,minmax(0,1fr)); gap:4px; margin-bottom:10px; }

@@ -14,7 +14,7 @@ On viewports wider than 680 px, the centered week and the weeks after it SHALL s
 
 The week view SHALL show an all-day row and an hourly grid that scrolls within its own region and initially shows 07:00; overlapping timed appointments SHALL be laid out side by side, and the current time SHALL be marked on today. At 680 px or less, the week view SHALL show the week's seven days with member markers and the hourly grid of the selected day only.
 
-The agenda view SHALL list 30 days grouped by day and omit days without appointments. An appointment over several days SHALL be listed on each of them with its last day, and the current time SHALL be marked between today's past appointments and those that are running or still to come; a running one that ends today SHALL say how long it still lasts, and a running timed one SHALL be filled by the share of its time that has passed.
+The agenda view SHALL list 30 days grouped by day and omit days without appointments. An appointment over several days SHALL be listed on each of them with its last day, and the current time SHALL be marked between today's past appointments and those that are running or still to come; a running one that ends today SHALL say how long it still lasts, and a running timed one SHALL be darker from the left by the share of its time that has passed.
 
 #### Scenario: Open the calendar
 - **WHEN** a signed-in user opens `/calendar` on Wednesday, 14 October 2026 on a wide viewport
@@ -86,7 +86,7 @@ Previous and next SHALL move by one month in the month view, by one week in the 
 - **THEN** the page keeps its layout and announces that appointments are loading
 
 ### Requirement: Users can view the whole family or one member
-The page SHALL provide a labeled filter as a group of buttons with the whole family and each family member. The whole family SHALL be a compact icon button, no larger than a member's marker button, with the tooltip and accessible name "Whole family". Members SHALL be shown with color marker, initials, and name; at 680 px or less a member's button MAY show the marker with initials and keep the name as accessible name. Exactly one option SHALL be selected and exposed as such. With a member selected, only that member's appointments SHALL be shown. Outside the narrow month's day markers, every appointment SHALL show its time or, in lists and the week view, "All day", its title, and its participants' color markers with names or initials available as text or accessible name, so membership never depends on color alone. Without any family members, the calendar SHALL direct the user to add the first member.
+The page SHALL provide a labeled filter as a group of buttons with the whole family and each family member. The whole family SHALL be a compact icon button, no larger than a member's marker button, with the tooltip and accessible name "Whole family". Members SHALL be shown with color marker, initials, and name; at 680 px or less a member's button MAY show the marker with initials and keep the name as accessible name. Exactly one option SHALL be selected and exposed as such. With a member selected, only that member's appointments SHALL be shown. Outside the narrow month's day markers and the summaries of compact weeks, every appointment SHALL show its title and its time or, in lists and the week view, "All day". Membership SHALL never depend on color alone: rows in the day panel and the agenda SHALL name the participants as visible text, or say "Whole family" when all members of a family with more than two take part, and the accessible name of every appointment that can be opened SHALL list each participant. Without any family members, the calendar SHALL direct the user to add the first member.
 
 #### Scenario: Filter by member
 - **WHEN** a user selects Anna in the filter
@@ -94,11 +94,15 @@ The page SHALL provide a labeled filter as a group of buttons with the whole fam
 
 #### Scenario: Shared appointment in family view
 - **WHEN** an appointment has Anna and Ben as participants in the whole-family view
-- **THEN** it is shown once with both members' markers and names
+- **THEN** it is shown once with both members' colors, and its row in the day panel names both
+
+#### Scenario: Appointment with a location
+- **WHEN** an appointment of Ben has a location
+- **THEN** its row in the day panel shows both the location and Ben's name
 
 #### Scenario: Appointment of the whole family
 - **WHEN** all members of a family with more than two members participate in an appointment
-- **THEN** the calendar may show one "All" marker, and the accessible name lists every member
+- **THEN** its row in the day panel says "Whole family", and its accessible name lists every member
 
 #### Scenario: No members yet
 - **WHEN** a user without family members opens the calendar
@@ -159,7 +163,7 @@ The editor SHALL offer a Repeat selector with Does not repeat, Daily, Weekly, Mo
 - **THEN** the UI warns that individual changes will be reset and saves only after confirmation
 
 ### Requirement: Past, today, coming, and selected days look different
-In the month, week, and agenda views, past days, today, and coming days SHALL have different backgrounds, by default gray, light indigo, and white. The difference SHALL NOT depend on color alone: today SHALL show its number in a filled circle and the word "Today" (in the narrow month a filled tile and "today" in the accessible name), and past days SHALL use a lighter weight and outlined member markers. Appointments that ended earlier today SHALL look like past ones. The selected day SHALL have a frame and keep the background of its state. Not more than one day SHALL have the frame, and none while the day is closed.
+In the month, week, and agenda views, past days, today, and coming days SHALL have different backgrounds, by default gray, light indigo, and white. The difference SHALL NOT depend on color alone: today SHALL show its number in a filled circle and the word "Today" (in the narrow month a filled tile and "today" in the accessible name), and past days SHALL use a lighter weight, outlined instead of filled appointments, and outlined member markers. Appointments that ended earlier today SHALL look like past ones. The selected day SHALL have a frame and keep the background of its state. Not more than one day SHALL have the frame, and none while the day is closed.
 
 #### Scenario: Open the calendar
 - **WHEN** a user selects today
@@ -171,7 +175,7 @@ In the month, week, and agenda views, past days, today, and coming days SHALL ha
 
 #### Scenario: Without color perception
 - **WHEN** a user who cannot distinguish colors views the month
-- **THEN** past days, today, and the selected day can be told apart by weight, markers, text, and frame
+- **THEN** past days, today, and the selected day can be told apart by weight, filled or outlined appointments and markers, text, and frame
 
 ### Requirement: The week view is one aligned grid
 In the week view, the header, the all-day row, and the hourly grid SHALL have the same column edges at every viewport width, whether or not the browser reserves space for a scrollbar. Lines between the days SHALL run through all three parts. The lines between days and hours SHALL be visible on every day background the family can choose. Focus outlines in the header and the all-day row SHALL be fully visible.
@@ -191,3 +195,36 @@ In the week view, the header, the all-day row, and the hourly grid SHALL have th
 #### Scenario: Keyboard focus in the header
 - **WHEN** a user moves focus to a day in the week's header
 - **THEN** the whole focus outline is visible
+
+### Requirement: Appointments have the colors of their members
+In the month, week, and agenda views and in the day panel, an appointment SHALL be filled with the full color of its participating member and have white text. It SHALL NOT show initials or an "All" marker. An appointment of several members, including one of the whole family, SHALL be divided into equal parts with slanted borders, one for each different member color in the family's order, separated by a thin white line. Members who share a color SHALL share one part. An appointment without a known participant SHALL have a neutral fill that is not a member color.
+
+An appointment that has ended or lies on a past day SHALL be white with dark text and an outline in the same colors. The passed share of a running timed appointment in the day panel and the agenda SHALL be a darker shade of its colors.
+
+#### Scenario: Appointment of one member
+- **WHEN** Anna, whose color is indigo, has an appointment tomorrow
+- **THEN** it is indigo with white text in the month, week, and agenda views and in the day panel, and shows no initials
+
+#### Scenario: Appointment of two members
+- **WHEN** Anna and Ben have a common appointment tomorrow
+- **THEN** it is shown once, with a slanted border between a part in Anna's color and an equal part in Ben's color
+
+#### Scenario: Appointment of the whole family
+- **WHEN** all four members of a family, each with a different color, take part in an appointment
+- **THEN** it has four equal parts in their colors and no "All" marker
+
+#### Scenario: Members with the same color
+- **WHEN** two members with the same color take part in an appointment
+- **THEN** it has this color without a division, and the day panel names both
+
+#### Scenario: Ended appointment
+- **WHEN** an appointment of Anna and Ben ended earlier today
+- **THEN** it is white with dark text and an outline that is half in Anna's and half in Ben's color
+
+#### Scenario: Running appointment
+- **WHEN** half of a timed appointment of Leo has passed
+- **THEN** the left half of its row in the day panel is a darker shade of Leo's color and its text stays white
+
+#### Scenario: Member color changes
+- **WHEN** a user changes Ben's color in the settings and returns to the calendar
+- **THEN** Ben's appointments have the new color

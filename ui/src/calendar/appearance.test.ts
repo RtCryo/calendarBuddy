@@ -33,7 +33,7 @@ it('fills with one color without a division', () => {
 
 it('divides the fill by white lines and the outline without them', () => {
   expect(memberFill([indigo, teal])).toEqual({
-    '--fill': `linear-gradient(115deg, ${indigo} 0% calc(50% - 1px), white calc(50% - 1px) calc(50% + 1px), ${teal} calc(50% + 1px) 100%)`,
+    '--fill': `linear-gradient(115deg, ${indigo} 0% calc(50% - 0.5px), white calc(50% - 0.5px) calc(50% + 0.5px), ${teal} calc(50% + 0.5px) 100%)`,
     '--outline': `linear-gradient(90deg, ${indigo} 0% 50%, ${teal} 50% 100%)` })
 })
 
