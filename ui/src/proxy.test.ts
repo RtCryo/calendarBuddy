@@ -19,3 +19,10 @@ it('sets every upstream before a rewrite ends the rewrite directives', () => {
 it('does not replace or hide cookies and the origin', () => {
   expect(config).not.toMatch(/proxy_set_header +(Cookie|Origin)|proxy_(hide|ignore)_header|proxy_cookie|proxy_pass_request_headers/i)
 })
+
+it('looks every upstream up again, because a restarted container can get another address', () => {
+  const targets = [...config.matchAll(/proxy_pass +([^;]+);/g)].map(match => match[1])
+  expect(targets.length).toBeGreaterThan(1)
+  for (const target of targets) expect(target).toMatch(/^\$\w+$/)
+  expect(config).toMatch(/resolver 127\.0\.0\.11 valid=10s/)
+})
