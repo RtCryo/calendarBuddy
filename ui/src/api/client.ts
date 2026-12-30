@@ -1,26 +1,35 @@
-import axios from 'axios'
-import { clearSession, getToken } from '../auth/storage'
-
-/** The normal sign-in flow: forget the session and return to the current page after signing in. */
-export function expireSession() {
-  if (window.location.pathname === '/login' || window.location.pathname === '/register') return
-  const path = `${window.location.pathname}${window.location.search}${window.location.hash}`
-  clearSession()
-  window.location.assign(`/login?next=${encodeURIComponent(path)}`)
-}
+import axios, { CanceledError, type InternalAxiosRequestConfig } from 'axios'
+import { renew, tokenForRequest, tokenNumber } from '../auth/session'
 
 export const api = axios.create({ baseURL: '/api', headers: { Accept: 'application/json' } })
 
-api.interceptors.request.use((config) => {
-  const token = getToken()
-  if (token && !config.url?.startsWith('/auth/')) config.headers.Authorization = `Bearer ${token}`
+type Sent = InternalAxiosRequestConfig & {
+  /** Which token the request carried. */
+  tokenNumber?: number
+  repeated?: boolean
+}
+
+api.interceptors.request.use(async (config: Sent) => {
+  const token = await tokenForRequest()
+  // Without a sign-in, for example after another account signed in, nothing is sent.
+  if (!token) throw new CanceledError('Not signed in')
+  config.headers.Authorization = `Bearer ${token}`
+  config.tokenNumber = tokenNumber()
   return config
 })
 
+/**
+ * A 401 is answered before anything is stored, so the request is repeated once with a new token. A
+ * second 401 is an error like any other, so a wrongly configured API causes no loop.
+ */
 api.interceptors.response.use(
   (response) => response,
-  (error: unknown) => {
-    if (axios.isAxiosError(error) && error.response?.status === 401) expireSession()
-    return Promise.reject(error)
+  async (error: unknown) => {
+    if (!axios.isAxiosError(error) || error.response?.status !== 401) throw error
+    const config = error.config as Sent | undefined
+    if (!config || config.repeated) throw error
+    if (config.tokenNumber === tokenNumber() && await renew() !== 'renewed') throw error
+    config.repeated = true
+    return api(config)
   },
 )

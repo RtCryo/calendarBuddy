@@ -4,8 +4,9 @@ import { MemoryRouter } from 'react-router-dom'
 import { afterEach, beforeAll, expect, it, vi } from 'vitest'
 import { accountApi, calendarApi, familyApi } from '../api/calendar'
 import { AppRoutes } from '../App'
-import { clearSession, getToken, setSession } from '../auth/storage'
-import { resetViewport, setViewport } from '../test-utils'
+import { browser } from '../auth/browser'
+import { resetSession } from '../auth/session'
+import { fakeAuth, grant, resetViewport, setViewport, signIn as signedInPage } from '../test-utils'
 
 type Options = {
   product: string
@@ -27,15 +28,18 @@ beforeAll(() => {
 
 afterEach(() => {
   cleanup()
-  clearSession()
+  resetSession()
   vi.restoreAllMocks()
   options = undefined
+  vi.useRealTimers()
+  vi.unstubAllGlobals()
   resetViewport()
   window.history.replaceState({}, '', '/')
 })
 
 function openAt(path: string, signedIn = true) {
-  if (signedIn) setSession('token', 'family@example.com')
+  if (signedIn) signedInPage()
+  else { resetSession(); fakeAuth(503) }
   vi.spyOn(accountApi, 'get').mockResolvedValue({ email: 'family@example.com', timeZone: 'Europe/Berlin' })
   vi.spyOn(familyApi, 'list').mockResolvedValue([{ id: 1, name: 'Ada', color: 'coral' }])
   const range = vi.spyOn(calendarApi, 'range').mockResolvedValue([])
@@ -94,10 +98,44 @@ it('shows a date while editing in the day panel and keeps the input, and opens t
   expect(await screen.findByRole('heading', { name: 'Wed, 3 February' })).toBeInTheDocument()
 })
 
-it('returns to sign-in when the voice service rejects the session', async () => {
+it('gives the widget the renewed token in a conversation longer than a token lives', async () => {
+  const auth = fakeAuth(grant('second'), grant('third'))
+  vi.useFakeTimers({ shouldAdvanceTime: true })
+  openAt('/calendar')
+  await waitFor(() => expect(options).toBeDefined())
+  expect(options!.getToken()).toBe('token')
+  await act(() => vi.advanceTimersByTimeAsync(15 * 60_000))
+  expect(options!.getToken()).toBe('second')
+  await act(() => vi.advanceTimersByTimeAsync(15 * 60_000))
+  expect(options!.getToken()).toBe('third')
+  expect(auth).toHaveBeenCalledTimes(2)
+  expect(element()).not.toBeNull()
+})
+
+it('keeps giving a token while authBuddy does not answer, and stays on the page', async () => {
+  const replace = vi.spyOn(browser, 'replace').mockImplementation(() => undefined)
+  fakeAuth(503)
+  vi.useFakeTimers({ shouldAdvanceTime: true })
+  openAt('/calendar')
+  await waitFor(() => expect(options).toBeDefined())
+  await act(() => vi.advanceTimersByTimeAsync(16 * 60_000))
+  expect(options!.getToken()).toBe('token')
+  await act(async () => options!.onUnauthorized())
+  expect(options!.getToken()).toBe('token')
+  expect(replace).not.toHaveBeenCalled()
+})
+
+it('renews after the voice service rejects the token, and leads to sign-in only after a refusal', async () => {
+  const replace = vi.spyOn(browser, 'replace').mockImplementation(() => undefined)
+  fakeAuth(grant('second'), 401)
   window.history.replaceState({}, '', '/calendar')
   openAt('/calendar')
   await waitFor(() => expect(options).toBeDefined())
-  act(() => options!.onUnauthorized())
-  expect(getToken()).toBeNull()
+  await act(async () => options!.onUnauthorized())
+  expect(options!.getToken()).toBe('second')
+  expect(replace).not.toHaveBeenCalled()
+  await act(async () => options!.onUnauthorized())
+  expect(options!.getToken()).toBeNull()
+  await waitFor(() => expect(replace).toHaveBeenCalledWith(expect.stringContaining('https://auth.localhost/api/auth/authorize?')))
+  expect(element()).toBeNull()
 })

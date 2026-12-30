@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { Link, NavLink, Outlet } from 'react-router-dom'
 import { AccountProvider } from '../account/AccountProvider'
-import { getEmail } from '../auth/storage'
+import { useSession } from '../auth/useSession'
 import { SignOutButton } from '../auth/SignOutButton'
 import { VoiceAssistant } from '../voice/VoiceAssistant'
 import { IconButton } from './IconButton'
@@ -23,7 +23,7 @@ const destinations = [
 ]
 
 export function AppShell() {
-  const email = getEmail()
+  const { email } = useSession()
   const [collapsed, setCollapsed] = useState(readCollapsed)
   const toggle = () => { storeCollapsed(!collapsed); setCollapsed(!collapsed) }
   return <div className={`app-shell${collapsed ? ' collapsed' : ''}`}>
