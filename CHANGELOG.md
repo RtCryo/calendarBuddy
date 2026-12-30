@@ -1,5 +1,13 @@
 # Changelog
 
+## [2.4.0](https://github.com/RtCryo/calendarBuddy/compare/v2.3.0...v2.4.0) (2026-12-30)
+
+
+### Features
+
+* allow appointments without participants ([#68](https://github.com/RtCryo/calendarBuddy/issues/68)) ([3aa74b3](https://github.com/RtCryo/calendarBuddy/commit/3aa74b357a134c3f478b13a4cdce0f31b310db1a))
+* show appointments in the colors of their members ([#66](https://github.com/RtCryo/calendarBuddy/issues/66)) ([edc910a](https://github.com/RtCryo/calendarBuddy/commit/edc910af113cdd38b4e1fd347e131579a3ea2494))
+
 ## [2.3.0](https://github.com/RtCryo/calendarBuddy/compare/v2.2.0...v2.3.0) (2026-12-29)
 
 
