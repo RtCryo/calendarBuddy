@@ -34,11 +34,25 @@ import tools.jackson.databind.json.JsonMapper;
 class CalendarTools {
     private static final Logger log = LoggerFactory.getLogger(CalendarTools.class);
     private static final String CONFIRMATION = "homebuddy/confirmation";
+    private static final String CONFIRMATION_KIND = "homebuddy/confirmation-kind";
+
+    /** Runs at once. */
+    private static final Map<String, Object> NONE = Map.of(CONFIRMATION, "none");
 
     private enum Kind {
         READ,
         CHANGE,
         DELETE
+    }
+
+    /** Runs only after a press. Without a kind, a preview means a critical action. */
+    private static Map<String, Object> critical(String preview) {
+        return Map.of(CONFIRMATION, preview);
+    }
+
+    /** Also runs after a spoken yes or without an objection: only for tools that just add data. */
+    private static Map<String, Object> review(String preview) {
+        return Map.of(CONFIRMATION, preview, CONFIRMATION_KIND, "review");
     }
 
     CalendarTools() {
@@ -239,16 +253,25 @@ class CalendarTools {
                                 + " which belongs to the family as a whole, such as a delivery; one for the whole family has every"
                                 + " member as participant instead.",
                         Kind.CHANGE,
-                        "none",
+                        review("preview_create_appointment"),
                         object(fields, List.of("title", "start"), null),
                         appointments::create));
+        tools.add(
+                tool(
+                        json,
+                        "preview_create_appointment",
+                        "Describe a new appointment as it would be stored.",
+                        Kind.READ,
+                        null,
+                        object(fields, List.of("title", "start"), null),
+                        appointments::previewCreate));
         tools.add(
                 tool(
                         json,
                         "update_appointment",
                         "Change one appointment, or one occurrence of a repeating one." + moveHint,
                         Kind.CHANGE,
-                        "none",
+                        NONE,
                         object(change, List.of("appointmentId"), null),
                         appointments::update));
         tools.add(
@@ -258,7 +281,7 @@ class CalendarTools {
                         "Change all occurrences of a repeating appointment, described through one of them."
                                 + moveHint,
                         Kind.CHANGE,
-                        "preview_update_appointment_series",
+                        critical("preview_update_appointment_series"),
                         object(boundChange, List.of("appointmentId", "version"), null),
                         appointments::updateSeries));
         tools.add(
@@ -276,7 +299,7 @@ class CalendarTools {
                         "delete_appointments",
                         "Delete appointments. Pass all of them in one call.",
                         Kind.DELETE,
-                        "preview_delete_appointments",
+                        critical("preview_delete_appointments"),
                         object(boundTargets, List.of("appointments"), null),
                         appointments::delete));
         tools.add(
@@ -294,7 +317,7 @@ class CalendarTools {
                         "create_family_member",
                         "Add a family member. Without color, a free one is used.",
                         Kind.CHANGE,
-                        "none",
+                        NONE,
                         object(properties("name", text, "color", color), List.of("name"), null),
                         members::create));
         tools.add(
@@ -303,7 +326,7 @@ class CalendarTools {
                         "update_family_member",
                         "Rename a family member or change the color.",
                         Kind.CHANGE,
-                        "none",
+                        NONE,
                         object(
                                 properties("memberId", id, "name", text, "color", color),
                                 List.of("memberId"),
@@ -315,7 +338,7 @@ class CalendarTools {
                         "remove_family_member",
                         "Remove a family member. Appointments only of this member are deleted with it.",
                         Kind.DELETE,
-                        "preview_remove_family_member",
+                        critical("preview_remove_family_member"),
                         object(
                                 properties("memberId", id, "deleteCount", id, "unlinkCount", id),
                                 List.of("memberId", "deleteCount", "unlinkCount"),
@@ -336,7 +359,7 @@ class CalendarTools {
                         "set_general_color",
                         "Change the color that all general appointments, those without participants, share.",
                         Kind.CHANGE,
-                        "none",
+                        NONE,
                         object(
                                 properties(
                                         "color", Map.of("type", "string", "enum", generalColors)),
@@ -383,7 +406,7 @@ class CalendarTools {
             String name,
             String description,
             Kind kind,
-            String confirmation,
+            Map<String, Object> confirmation,
             Map<String, Object> schema,
             BiFunction<AccountPrincipal, ToolArguments, Map<String, Object>> handler) {
         var builder =
@@ -396,7 +419,7 @@ class CalendarTools {
                                         .readOnlyHint(kind == Kind.READ)
                                         .destructiveHint(kind == Kind.DELETE)
                                         .build());
-        if (confirmation != null) builder.meta(Map.of(CONFIRMATION, confirmation));
+        if (confirmation != null) builder.meta(confirmation);
         return SyncToolSpecification.builder()
                 .tool(builder.build())
                 .callHandler(

@@ -2,16 +2,21 @@ package com.calendarbuddy.api.mcp;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import io.micrometer.core.instrument.Counter;
+import io.micrometer.core.instrument.MeterRegistry;
 import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.time.Instant;
 import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.context.TestConfiguration;
@@ -66,6 +71,8 @@ class McpToolsTest {
 
     @Value("${local.server.port}")
     int port;
+
+    @Autowired MeterRegistry meters;
 
     private final HttpClient http = HttpClient.newHttpClient();
     private final JsonMapper json = JsonMapper.shared();
@@ -160,6 +167,7 @@ class McpToolsTest {
                         "get_context",
                         "find_appointments",
                         "create_appointment",
+                        "preview_create_appointment",
                         "update_appointment",
                         "update_appointment_series",
                         "preview_update_appointment_series",
@@ -181,6 +189,333 @@ class McpToolsTest {
                                 value -> assertThat(value).isEqualTo("none"),
                                 value -> assertThat(names).contains(value));
         }
+    }
+
+    @Test
+    void declaresAReviewOnlyForNewAppointments() throws Exception {
+        JsonNode tools = rpc(UUID.randomUUID(), "tools/list", Map.of()).get("result").get("tools");
+        Map<String, JsonNode> byName = new HashMap<>();
+        tools.forEach(tool -> byName.put(tool.get("name").asString(), tool));
+        assertThat(byName.values())
+                .filteredOn(tool -> tool.path("_meta").has("homebuddy/confirmation-kind"))
+                .extracting(tool -> tool.get("name").asString())
+                .containsExactly("create_appointment");
+
+        JsonNode create = byName.get("create_appointment");
+        assertThat(create.get("_meta"))
+                .isEqualTo(
+                        json.valueToTree(
+                                Map.of(
+                                        "homebuddy/confirmation", "preview_create_appointment",
+                                        "homebuddy/confirmation-kind", "review")));
+        assertThat(create.get("annotations").get("destructiveHint").asBoolean()).isFalse();
+        // The assistant sees the parameters of the preview.
+        JsonNode preview = byName.get("preview_create_appointment");
+        assertThat(preview.get("inputSchema")).isEqualTo(create.get("inputSchema"));
+        assertThat(preview.get("annotations").get("readOnlyHint").asBoolean()).isTrue();
+
+        for (String critical :
+                List.of("update_appointment_series", "delete_appointments", "remove_family_member"))
+            assertThat(byName.get(critical).get("_meta"))
+                    .isEqualTo(
+                            json.valueToTree(
+                                    Map.of("homebuddy/confirmation", "preview_" + critical)));
+    }
+
+    /** The one item of the window for a new appointment. */
+    private JsonNode reviewed(UUID account, Map<String, ?> wish) throws Exception {
+        JsonNode preview = call(account, "preview_create_appointment", wish);
+        assertThat(preview.get("title").asString()).isEqualTo("New appointment");
+        assertThat(preview.get("items")).hasSize(1);
+        return preview.get("items").get(0);
+    }
+
+    private static List<String> fields(JsonNode item) {
+        List<String> fields = new ArrayList<>();
+        item.get("fields")
+                .forEach(
+                        field ->
+                                fields.add(
+                                        field.get("label").asString()
+                                                + ": "
+                                                + field.get("value").asString()));
+        return fields;
+    }
+
+    private static Map<String, Object> with(Map<String, ?> wish, Object... pairs) {
+        Map<String, Object> result = new HashMap<>(wish);
+        for (int i = 0; i < pairs.length; i += 2) result.put((String) pairs[i], pairs[i + 1]);
+        return result;
+    }
+
+    @Test
+    void describesANewAppointmentWithoutStoringIt() throws Exception {
+        UUID account = UUID.randomUUID();
+        Map<String, Object> meeting = Map.of("title", " Meeting ", "start", "2026-12-30T15:15");
+        double counted = appointmentOperations();
+
+        // Only the required fields: filled in the same way whatever the size of the family.
+        List<Long> family = new ArrayList<>();
+        for (String next : List.of("Cleo", "Ada", "")) {
+            JsonNode item = reviewed(account, meeting);
+            assertThat(item.get("text").asString()).isEqualTo("Meeting");
+            assertThat(fields(item))
+                    .containsExactly(
+                            "When: Wed 30 Dec 2026, 15:15 to 16:15", "Participants: General");
+            if (!next.isEmpty()) family.add(member(account, next));
+        }
+
+        Map<String, Object> complete =
+                with(
+                        meeting,
+                        "end",
+                        "2026-12-30T17:00",
+                        "location",
+                        "Job center",
+                        "notes",
+                        "Bring the card\nand <b>papers</b>",
+                        "participantIds",
+                        family,
+                        "recurrence",
+                        Map.of(
+                                "frequency",
+                                "WEEKLY",
+                                "interval",
+                                2,
+                                "weekdays",
+                                List.of("WEDNESDAY", "MONDAY"),
+                                "until",
+                                "2027-06-30"));
+        assertThat(fields(reviewed(account, complete)))
+                .containsExactly(
+                        "When: Wed 30 Dec 2026, 15:15 to 17:00",
+                        "Participants: Ada, Cleo",
+                        "Repeats: Every 2 weeks on Mon, Wed, until 30 Jun 2027",
+                        "Location: Job center",
+                        "Notes: Bring the card\nand <b>papers</b>");
+        assertThat(fields(reviewed(account, with(meeting, "participantIds", family.subList(0, 1)))))
+                .contains("Participants: Cleo");
+        // Empty values are the same as none.
+        assertThat(
+                        fields(
+                                reviewed(
+                                        account,
+                                        with(
+                                                meeting,
+                                                "end",
+                                                "",
+                                                "location",
+                                                "",
+                                                "notes",
+                                                "",
+                                                "recurrence",
+                                                Map.of()))))
+                .containsExactly("When: Wed 30 Dec 2026, 15:15 to 16:15", "Participants: General");
+
+        Map<String, Map<String, Object>> periods =
+                Map.of(
+                        "Wed 30 Dec 2026, 23:30 to Thu 31 Dec 2026, 00:30",
+                        Map.of("start", "2026-12-30T23:30"),
+                        "Wed 30 Dec 2026, 22:00 to Fri 1 Jan 2027, 09:00",
+                        Map.of("start", "2026-12-30T22:00", "end", "2027-01-01T09:00"),
+                        "Wed 30 Dec 2026, all day",
+                        Map.of("start", "2026-12-30"),
+                        "Wed 30 Dec 2026 to Fri 1 Jan 2027, all day",
+                        Map.of("start", "2026-12-30", "end", "2027-01-01", "allDay", true));
+        for (var period : periods.entrySet())
+            assertThat(fields(reviewed(account, with(period.getValue(), "title", "Trip"))))
+                    .containsExactly("When: " + period.getKey(), "Participants: General");
+
+        Map<String, Map<String, Object>> rules =
+                Map.of(
+                        "Every day",
+                        Map.of("frequency", "DAILY"),
+                        "Every week on Wed, 4 times",
+                        Map.of("frequency", "WEEKLY", "count", 4),
+                        "Every month, 1 time",
+                        Map.of("frequency", "MONTHLY", "count", 1),
+                        "Every 3 years",
+                        Map.of("frequency", "YEARLY", "interval", 3));
+        for (var rule : rules.entrySet())
+            assertThat(fields(reviewed(account, with(meeting, "recurrence", rule.getValue()))))
+                    .contains("Repeats: " + rule.getKey());
+
+        assertThat(find(account, "2026-12-01", "2027-02-28")).isEmpty();
+        assertThat(appointmentOperations()).isEqualTo(counted);
+        create(account, meeting);
+        assertThat(appointmentOperations()).isEqualTo(counted + 1);
+    }
+
+    /** All counted operations on appointments, whatever their kind and outcome. */
+    private double appointmentOperations() {
+        return meters.get("calendarbuddy.appointment.operations").counters().stream()
+                .mapToDouble(Counter::count)
+                .sum();
+    }
+
+    @Test
+    void rejectsInThePreviewWhatTheCreationRejects() throws Exception {
+        UUID account = UUID.randomUUID();
+        member(account, "Ada");
+        long stranger = member(UUID.randomUUID(), "Eve");
+        Map<String, Object> wish = Map.of("title", "Dentist", "start", "2026-11-03T17:00");
+        Map<Map<String, Object>, String> invalid = new LinkedHashMap<>();
+        invalid.put(with(wish, "end", "2026-11-03T16:00"), "endAt: invalid timed range");
+        invalid.put(
+                with(wish, "start", "2026-11-03", "end", "2026-11-02"),
+                "endDate: invalid all-day range");
+        invalid.put(with(wish, "start", "2027-03-28T02:30"), "does not exist in Europe/Berlin");
+        invalid.put(with(wish, "start", "tomorrow"), "start: use the form YYYY-MM-DDTHH:mm");
+        invalid.put(with(wish, "participantIds", List.of(999_999)), "404");
+        invalid.put(with(wish, "participantIds", List.of(stranger)), "404");
+        invalid.put(with(wish, "title", " "), "title: 1 to 200 characters required");
+        invalid.put(Map.of("start", "2026-11-03T17:00"), "title");
+        invalid.put(with(wish, "notes", "x".repeat(2001)), "notes: at most 2000 characters");
+        invalid.put(
+                with(
+                        wish,
+                        "recurrence",
+                        Map.of("frequency", "WEEKLY", "weekdays", List.of("MONDAY"))),
+                "recurrence.weekdays: must include start day");
+        for (var entry : invalid.entrySet()) {
+            double counted = appointmentOperations();
+            String message = fail(account, "preview_create_appointment", entry.getKey());
+            assertThat(message).contains(entry.getValue());
+            assertThat(appointmentOperations()).isEqualTo(counted);
+            // The MCP SDK names the called tool in the errors of the schema.
+            assertThat(fail(account, "create_appointment", entry.getKey()))
+                    .isEqualTo(message.replace("preview_create_appointment", "create_appointment"));
+        }
+        assertThat(find(account, "2026-11-01", "2026-11-30")).isEmpty();
+    }
+
+    @Test
+    void storesExactlyWhatWasReviewed() throws Exception {
+        UUID account = UUID.randomUUID();
+        long ada = member(account, "Ada");
+        long ben = member(account, "Ben");
+
+        Map<String, Object> bound =
+                preview(
+                        account,
+                        "preview_create_appointment",
+                        Map.of(
+                                "title",
+                                "Swim",
+                                "start",
+                                "2026-11-03T17:00",
+                                "location",
+                                "Pool",
+                                "notes",
+                                "Towel",
+                                "participantIds",
+                                List.of(ben, ada),
+                                "recurrence",
+                                WEEKLY));
+        assertThat(bound)
+                .containsEntry("allDay", false)
+                .containsEntry("start", "2026-11-03T17:00")
+                .containsEntry("end", "2026-11-03T18:00");
+        create(account, bound);
+        List<JsonNode> stored = find(account, "2026-11-01", "2026-12-31");
+        assertThat(stored)
+                .extracting(item -> item.get("start").asString())
+                .containsExactly(
+                        "2026-11-03T17:00",
+                        "2026-11-10T17:00",
+                        "2026-11-17T17:00",
+                        "2026-11-24T17:00");
+        assertThat(stored)
+                .allSatisfy(
+                        item -> {
+                            assertThat(item.get("title").asString()).isEqualTo("Swim");
+                            assertThat(item.get("end").asString()).endsWith("T18:00");
+                            assertThat(item.get("location").asString()).isEqualTo("Pool");
+                            assertThat(item.get("notes").asString()).isEqualTo("Towel");
+                            assertThat(item.get("participants"))
+                                    .extracting(person -> person.get("name").asString())
+                                    .containsExactlyInAnyOrder("Ada", "Ben");
+                        });
+
+        Map<String, Object> allDay =
+                preview(
+                        account,
+                        "preview_create_appointment",
+                        Map.of("title", "Holiday", "start", "2026-12-24"));
+        assertThat(allDay)
+                .containsEntry("allDay", true)
+                .containsEntry("end", "2026-12-24")
+                .containsEntry("participantIds", List.of());
+        // Shown as general, it stays general although the family grows meanwhile.
+        member(account, "Cleo");
+        JsonNode holiday = create(account, allDay);
+        assertThat(holiday.get("general").asBoolean()).isTrue();
+        assertThat(holiday.get("allDay").asBoolean()).isTrue();
+        assertThat(holiday.get("start").asString()).isEqualTo("2026-12-24");
+        assertThat(holiday.get("end").asString()).isEqualTo("2026-12-24");
+
+        Map<String, Object> forBen =
+                preview(
+                        account,
+                        "preview_create_appointment",
+                        Map.of(
+                                "title",
+                                "Haircut",
+                                "start",
+                                "2026-12-28T10:00",
+                                "participantIds",
+                                List.of(ada, ben)));
+        call(
+                account,
+                "remove_family_member",
+                preview(account, "preview_remove_family_member", Map.of("memberId", ben)));
+        assertThat(fail(account, "create_appointment", forBen)).contains("404");
+        assertThat(find(account, "2026-12-28", "2026-12-28")).isEmpty();
+    }
+
+    @Test
+    void storesWhatWasReviewedInTheHourThatOccursTwice() throws Exception {
+        UUID account = UUID.randomUUID();
+        // Clocks go back from 03:00 to 02:00 on 31 October 2027.
+        Map<String, Object> late = Map.of("title", "Late", "start", "2027-10-31T02:30");
+        assertThat(fields(reviewed(account, late)))
+                .contains("When: Sun 31 Oct 2027, 02:30 CEST to 02:30 CET");
+        Map<String, Object> bound = preview(account, "preview_create_appointment", late);
+        assertThat(bound).containsEntry("start", "2027-10-31T02:30").doesNotContainKey("end");
+        assertThat(stored(account, create(account, bound)))
+                .containsExactly("2027-10-31T00:30:00Z", "2027-10-31T01:30:00Z");
+
+        // The end can be written unless it is the later of the two instants.
+        Map<String, Object> early = Map.of("title", "Early", "start", "2027-10-31T01:30");
+        assertThat(fields(reviewed(account, early)))
+                .contains("When: Sun 31 Oct 2027, 01:30 to 02:30");
+        Map<String, Object> written = preview(account, "preview_create_appointment", early);
+        assertThat(written).containsEntry("end", "2027-10-31T02:30");
+        assertThat(stored(account, create(account, written)))
+                .containsExactly("2027-10-30T23:30:00Z", "2027-10-31T00:30:00Z");
+
+        // An end the user gave means the earlier instant and is kept.
+        Map<String, Object> given = with(late, "end", "2027-10-31T02:45");
+        assertThat(fields(reviewed(account, given)))
+                .contains("When: Sun 31 Oct 2027, 02:30 to 02:45");
+        Map<String, Object> kept = preview(account, "preview_create_appointment", given);
+        assertThat(kept).containsEntry("end", "2027-10-31T02:45");
+        assertThat(stored(account, create(account, kept)))
+                .containsExactly("2027-10-31T00:30:00Z", "2027-10-31T00:45:00Z");
+    }
+
+    /** The stored instants, which the local times of the tools do not tell apart. */
+    private List<String> stored(UUID account, JsonNode created) throws Exception {
+        JsonNode item =
+                json.readTree(
+                        send(
+                                        account,
+                                        "GET",
+                                        "/api/appointments/"
+                                                + created.get("appointmentId").asLong(),
+                                        "")
+                                .body());
+        return List.of(item.get("startAt").asString(), item.get("endAt").asString());
     }
 
     @Test

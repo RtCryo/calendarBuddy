@@ -193,6 +193,25 @@ public class AppointmentService {
                         seriesId));
     }
 
+    /**
+     * The appointment as {@link #create} would store it, or the error with which it would fail.
+     * Nothing is stored, so the id and the version are 0.
+     */
+    @Transactional(readOnly = true)
+    public AppointmentResponse check(UUID accountId, ZoneId zone, AppointmentRequest request) {
+        AppointmentRecord row = validated(accountId, zone, 0, request, null, null);
+        return response(
+                new Candidate(
+                        row,
+                        localStart(row, zone),
+                        row.startAt(),
+                        row.endAt(),
+                        row.startDate(),
+                        row.endDate(),
+                        row.version()),
+                sorted(request.participantIds()));
+    }
+
     @Transactional
     public AppointmentResponse create(UUID accountId, ZoneId zone, AppointmentRequest request) {
         AppointmentRecord input = validated(accountId, zone, 0, request, null, null);
