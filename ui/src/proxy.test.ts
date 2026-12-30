@@ -10,6 +10,12 @@ it('forwards the exchange, the renewal, and the sign-out only, and refuses the r
   expect(config).toContain('location /api/auth/ { return 404; }')
 })
 
+it('sets every upstream before a rewrite ends the rewrite directives', () => {
+  for (const [, body] of config.matchAll(/^ {4}location .*?\{(.*?)^ {4}\}/gms)) {
+    if (body.includes('break;')) expect(body.indexOf('set $')).toBeLessThan(body.indexOf('rewrite '))
+  }
+})
+
 it('does not replace or hide cookies and the origin', () => {
   expect(config).not.toMatch(/proxy_set_header +(Cookie|Origin)|proxy_(hide|ignore)_header|proxy_cookie|proxy_pass_request_headers/i)
 })
