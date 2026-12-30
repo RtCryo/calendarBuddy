@@ -10,10 +10,10 @@ const waitLabel = (verb: 'starts' | 'ends', minutes: number) => {
 }
 
 /** One appointment of a day in the day panel and the agenda. */
-export function EventRow({ event, day, today, now, members, next, line, onOpen }: {
-  event: Appointment; day: string; today: string; now: string; members: Member[]; next?: boolean; line?: boolean; onOpen: (event: Appointment) => void
+export function EventRow({ event, day, today, now, members, generalColor, next, line, onOpen }: {
+  event: Appointment; day: string; today: string; now: string; members: Member[]; generalColor: string; next?: boolean; line?: boolean; onOpen: (event: Appointment) => void
 }) {
-  const { people, everyone, colors } = appearance(event, members)
+  const { people, everyone, general, colors } = appearance(event, members, generalColor)
   const [first, last] = spanOf(event)
   const soon = next ? waitLabel('starts', minutesBetween(now, toLocal(event.startAt))) : ''
   const running = day === today && !event.allDay && toLocal(event.startAt) <= now && !isOver(event, now)
@@ -22,7 +22,7 @@ export function EventRow({ event, day, today, now, members, next, line, onOpen }
   const elapsed = running ? minutesBetween(toLocal(event.startAt), now) / minutesBetween(toLocal(event.startAt), toLocal(event.endAt)) * 100 : 0
   // "ends in" already says that a running appointment ends today.
   const until = last === first || (running && last === today) ? '' : `until ${last === today ? 'today' : dayMonth(last)}`
-  const who = everyone ? 'Whole family' : people.map(member => member.name).join(', ')
+  const who = general ? 'General' : everyone ? 'Whole family' : people.map(member => member.name).join(', ')
   // The panel's all-day row says at its end until when it lasts.
   const details = [event.location, event.allDay && !line ? '' : until, wait].filter(Boolean).join(', ')
   const text = <span className="row-text"><span className="row-title">{event.title}{event.recurring && <span aria-hidden="true"> ↻</span>}</span>
@@ -45,8 +45,8 @@ export function EventRow({ event, day, today, now, members, next, line, onOpen }
 }
 
 /** All-day appointments first, then timed ones by start, with the current time marked on today. */
-export function EventList({ events, day, today, now, members, line, onOpen }: {
-  events: Appointment[]; day: string; today: string; now: string; members: Member[]; line?: boolean; onOpen: (event: Appointment) => void
+export function EventList({ events, day, today, now, members, generalColor, line, onOpen }: {
+  events: Appointment[]; day: string; today: string; now: string; members: Member[]; generalColor: string; line?: boolean; onOpen: (event: Appointment) => void
 }) {
   const allDay = events.filter(event => event.allDay)
   const timed = events.filter(event => !event.allDay).sort((a, b) => Date.parse(a.startAt!) - Date.parse(b.startAt!))
@@ -56,7 +56,7 @@ export function EventList({ events, day, today, now, members, line, onOpen }: {
   const current = isToday ? timed.findIndex(event => !isOver(event, now)) : -1
   const marker = <div className="now-marker" key="now"><span>Now {now.slice(11)}</span></div>
   const row = (event: Appointment, index?: number) => <EventRow key={eventKey(event)} event={event} day={day} today={today} now={now}
-    members={members} onOpen={onOpen} line={line} next={index !== undefined && index === upcoming} />
+    members={members} generalColor={generalColor} onOpen={onOpen} line={line} next={index !== undefined && index === upcoming} />
   return <div className="event-list">
     {allDay.map(event => row(event))}
     {timed.flatMap((event, index) => index === current ? [marker, row(event, index)] : [row(event, index)])}

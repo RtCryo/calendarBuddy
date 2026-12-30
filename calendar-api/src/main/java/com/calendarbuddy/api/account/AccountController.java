@@ -17,7 +17,8 @@ public class AccountController {
             String timeZone,
             WeatherPlace weatherPlace,
             DayColors dayColors,
-            int dayPanelSeconds) {
+            int dayPanelSeconds,
+            String generalColor) {
         private static final int DEFAULT_DAY_PANEL_SECONDS = 60;
 
         static AccountResponse from(Account account) {
@@ -29,11 +30,14 @@ public class AccountController {
                     colors == null ? DayColors.DEFAULTS : colors,
                     account.getDayPanelSeconds() == null
                             ? DEFAULT_DAY_PANEL_SECONDS
-                            : account.getDayPanelSeconds());
+                            : account.getDayPanelSeconds(),
+                    AccountSettingsService.generalColor(account));
         }
     }
 
     public record DayPanelRequest(Integer seconds) {}
+
+    public record GeneralColorRequest(String color) {}
 
     private final AccountSettingsService settings;
 
@@ -62,6 +66,13 @@ public class AccountController {
             @AuthenticationPrincipal AccountPrincipal account,
             @RequestBody DayPanelRequest request) {
         return AccountResponse.from(settings.setDayPanelSeconds(account.id(), request.seconds()));
+    }
+
+    @PutMapping("/general-color")
+    public AccountResponse setGeneralColor(
+            @AuthenticationPrincipal AccountPrincipal account,
+            @RequestBody GeneralColorRequest request) {
+        return AccountResponse.from(settings.setGeneralColor(account.id(), request.color()));
     }
 
     @PutMapping("/day-colors")

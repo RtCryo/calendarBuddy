@@ -31,7 +31,7 @@ it('treats an appointment ending at midnight as ending on the previous day', () 
 
 it('validates required fields, date order, duration, and repeat rules', () => {
   expect(validate(input())).toEqual({})
-  expect(validate(input({ title: '  ', participantIds: [] }))).toEqual({ title: 'Enter a title.', participants: 'Choose at least one participant.' })
+  expect(validate(input({ title: '  ', participantIds: [] }))).toEqual({ title: 'Enter a title.' })
   expect(validate(input({ endAt: '2026-11-03T15:00' })).end).toMatch(/cannot be before/)
   expect(validate(input({ endAt: '2026-12-10T15:00' })).end).toMatch(/at most 31 days/)
   expect(validate(input({ allDay: true, startAt: null, endAt: null, startDate: '2026-11-03', endDate: '2026-11-02' })).end).toMatch(/cannot be before/)

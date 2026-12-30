@@ -48,6 +48,9 @@ public class Account {
     @Column(name = "day_panel_seconds")
     private Integer dayPanelSeconds;
 
+    @Column(name = "general_color")
+    private String generalColor;
+
     protected Account() {}
 
     public Account(UUID id, String email) {
@@ -102,6 +105,15 @@ public class Account {
 
     public void setDayPanelSeconds(Integer seconds) {
         dayPanelSeconds = seconds;
+    }
+
+    /** The color of appointments without participants, or null for the default. */
+    public String getGeneralColor() {
+        return generalColor;
+    }
+
+    public void setGeneralColor(String color) {
+        generalColor = color;
     }
 
     public void setDayColors(DayColors colors) {

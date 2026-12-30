@@ -13,8 +13,8 @@ const FADE_AFTER = 3000
  * The selected day beside or below the calendar. Pressing it shows the close button, which fades
  * out again; it stays reachable by keyboard.
  */
-export function DayPanel({ day, today, now, members, events, ready, onStep, onClose, onOpen }: {
-  day: string; today: string; now: string; members: Member[]; events: Appointment[]
+export function DayPanel({ day, today, now, members, generalColor, events, ready, onStep, onClose, onOpen }: {
+  day: string; today: string; now: string; members: Member[]; generalColor: string; events: Appointment[]
   /** False while the day's appointments are not loaded yet. */
   ready: boolean
   onStep: (day: string) => void
@@ -46,7 +46,7 @@ export function DayPanel({ day, today, now, members, events, ready, onStep, onCl
     </header>
     <div className="panel-scroll">
       {ready && (list.length
-        ? <EventList events={list} day={day} today={today} now={now} members={members} onOpen={onOpen} />
+        ? <EventList events={list} day={day} today={today} now={now} members={members} generalColor={generalColor} onOpen={onOpen} />
         : <div className="free-day"><CalendarIcon size={36} /><h3>Nothing planned</h3>
             <p>{members.length > 1 ? 'The whole family is free.' : 'This day is free.'}</p></div>)}
     </div>

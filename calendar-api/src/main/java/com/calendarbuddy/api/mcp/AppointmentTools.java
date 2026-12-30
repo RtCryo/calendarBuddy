@@ -112,7 +112,10 @@ class AppointmentTools {
                                     endAt,
                                     startDate,
                                     endDate,
-                                    participants(account, arguments),
+                                    // Nobody named means a general appointment.
+                                    arguments.has("participantIds")
+                                            ? arguments.ids("participantIds")
+                                            : Set.of(),
                                     rule(null, arguments.object("recurrence")),
                                     null);
                     AppointmentResponse saved = appointments.create(account.id(), zone, request);
@@ -195,7 +198,10 @@ class AppointmentTools {
                         instant(result.endAt(), current.endAt(), series.endAt(), zone, "end"),
                         result.startDate() == null ? null : LocalDate.parse(result.startDate()),
                         result.endDate() == null ? null : LocalDate.parse(result.endDate()),
-                        new HashSet<>(result.participantIds()),
+                        // Named explicitly, they also apply when this occurrence has them already.
+                        arguments.has("participantIds")
+                                ? changed.participantIds()
+                                : new HashSet<>(result.participantIds()),
                         result.recurrence(),
                         series.version());
         boolean scheduleChanged =
@@ -215,9 +221,12 @@ class AppointmentTools {
         AppointmentRequest request = change.request();
         List<String> details = new ArrayList<>();
         details.add("Series since " + when(series, zone));
+        if (series.participantIds().isEmpty()) details.add("General");
         details.add("Every occurrence changes");
         if (!Objects.equals(series.title(), request.title()))
             details.add("New title: " + request.title());
+        if (!Set.copyOf(series.participantIds()).equals(request.participantIds()))
+            details.add("New participants: " + who(request.participantIds(), names(account)));
         if (change.scheduleChanged()) {
             details.add(
                     "New start of the series: "
@@ -271,6 +280,7 @@ class AppointmentTools {
                 throw LocalTimes.bad(
                         "scope: '" + found.title() + "' repeats; choose this occurrence or all");
             String details = when(found, zone);
+            if (general(account, found, scope)) details += " · General";
             if (found.recurring())
                 details +=
                         "all".equals(scope)
@@ -323,6 +333,7 @@ class AppointmentTools {
                                                                             series, 0L));
                                             String scope =
                                                     entry.has("scope") ? entry.text("scope") : null;
+                                            boolean general = general(account, found, scope);
                                             appointments.delete(
                                                     account.id(),
                                                     zone,
@@ -339,7 +350,9 @@ class AppointmentTools {
                                                             "title",
                                                             found.title(),
                                                             "when",
-                                                            when(found, zone)));
+                                                            when(found, zone),
+                                                            "general",
+                                                            general));
                                             return null;
                                         }));
             } catch (ResponseStatusException error) {
@@ -359,6 +372,15 @@ class AppointmentTools {
                         : null;
         return appointments.occurrence(
                 account.id(), zone(account), arguments.number("appointmentId"), date);
+    }
+
+    /** Whether what the scope covers is general: the whole series, or the found occurrence. */
+    private boolean general(AccountPrincipal account, AppointmentResponse found, String scope) {
+        AppointmentResponse affected =
+                found.recurring() && "all".equals(scope)
+                        ? appointments.get(account.id(), zone(account), found.seriesId())
+                        : found;
+        return affected.participantIds().isEmpty();
     }
 
     /** An omitted field keeps its value and an empty one clears it. */
@@ -471,23 +493,18 @@ class AppointmentTools {
         }
     }
 
-    private Set<Long> participants(AccountPrincipal account, ToolArguments arguments) {
-        if (arguments.has("participantIds")) return arguments.ids("participantIds");
-        List<MemberResponse> family = members.list(account.id());
-        if (family.size() == 1) return Set.of(family.getFirst().id());
-        if (family.isEmpty())
-            throw LocalTimes.bad(
-                    "participantIds: there is no family member yet; create a family member first");
-        throw LocalTimes.bad(
-                "participantIds: ask which family member takes part: "
-                        + family.stream()
-                                .map(MemberResponse::name)
-                                .collect(Collectors.joining(", ")));
-    }
-
     private Map<Long, String> names(AccountPrincipal account) {
         return members.list(account.id()).stream()
                 .collect(Collectors.toMap(MemberResponse::id, MemberResponse::name));
+    }
+
+    /** Names in alphabetical order, or "General" when nobody takes part. */
+    private static String who(Set<Long> participantIds, Map<Long, String> names) {
+        if (participantIds.isEmpty()) return "General";
+        return participantIds.stream()
+                .map(id -> names.getOrDefault(id, "unknown"))
+                .sorted()
+                .collect(Collectors.joining(", "));
     }
 
     private static boolean matches(AppointmentResponse item, String text) {
@@ -517,6 +534,7 @@ class AppointmentTools {
                 item.participantIds().stream()
                         .map(id -> Map.of("id", id, "name", names.getOrDefault(id, "")))
                         .toList());
+        result.put("general", item.participantIds().isEmpty());
         if (item.location() != null && !item.location().isEmpty())
             result.put("location", item.location());
         if (item.notes() != null && !item.notes().isEmpty()) result.put("notes", item.notes());

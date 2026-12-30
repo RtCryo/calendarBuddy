@@ -1,6 +1,6 @@
 # calendarBuddy
 
-calendarBuddy is the family calendar service in the [homeBuddy workspace](../README.md). It uses the shared homeBuddy account from authBuddy. One family account can manage up to 20 member profiles, one-off and recurring appointments, and month, week, and agenda views with the selected day beside them. A closed day shows the time and the local weather, and the settings hold the family members, the weather place, and the day colors. With [voiceBuddy](https://github.com/RtCryo/voiceBuddy), signed-in family members can also manage the calendar by voice; see [voice control](docs/ARCHITECTURE.md#voice-control).
+calendarBuddy is the family calendar service in the [homeBuddy workspace](../README.md). It uses the shared homeBuddy account from authBuddy. One family account can manage up to 20 member profiles, one-off and recurring appointments of members or of the family in general, and month, week, and agenda views with the selected day beside them. A closed day shows the time and the local weather, and the settings hold the family members, the weather place, and the day colors. With [voiceBuddy](https://github.com/RtCryo/voiceBuddy), signed-in family members can also manage the calendar by voice; see [voice control](docs/ARCHITECTURE.md#voice-control).
 
 See the [documentation map](docs/README.md), [architecture](docs/ARCHITECTURE.md), and [UI design system](ui/DESIGN_SYSTEM.md).
 
