@@ -337,7 +337,7 @@ The card with the time and current weather has a gradient from `--color-primary`
 
 ## Member colors
 
-Members choose one of eight fixed keys. Each is a CSS custom property `--member-color` set by a `member-<key>` class and is used as the background of a marker that always contains the member's initials, so identity never depends on color. White initials on the marker and the marker color on white both meet 4.5:1.
+Members choose one of eight fixed keys. Each is a CSS custom property `--member-color` set by a `member-<key>` class and is used for a marker with the member's initials in the filter, details, editor, and settings, and for dots. The filter thereby explains the colors of the [appointments](#appointment-colors), which take the same values from `solids` in `src/calendar/dayColors.ts`. White text on the color and the color on white both meet 4.5:1.
 
 | Key | Value | On white | On soft surface |
 |---|---|---|---|
@@ -350,11 +350,35 @@ Members choose one of eight fixed keys. Each is a CSS custom property `--member-
 | `violet` | `#70449A` | 7.04:1 | 6.08:1 |
 | `slate` | `#46556C` | 7.56:1 | 6.53:1 |
 
-A new color must reach 4.5:1 against white and stay distinguishable from the existing eight by more than hue alone (initials remain the identifier).
+A new color must reach 4.5:1 against white and stay distinguishable from the existing eight by more than hue alone (names and initials remain the identifier).
 
-## Member surfaces
+## Appointment colors
 
-A light member surface is the member color at 10 % over white (`color-mix(in srgb, var(--member-color) 10%, white)`). Text on it meets 4.5:1: the member color itself at least 5.21:1 (coral), muted text at least 4.92:1 (rose), strong text more than 12:1. Multi-day bars use the full member color with white text. An appointment with several participants takes the color of the first one in the family's order and shows all initials. When all members of a family with more than two take part, it uses a white surface with a control border and one "All" marker in the strong text color, so it is not mistaken for indigo, which is a member and the action color.
+Every appointment in the month, week, agenda, and day panel has the class `appointment` and is drawn from two custom properties, which `memberFill` in `src/calendar/appearance.ts` sets from the distinct colors of its participants in the family's order.
+
+| State | Look |
+|---|---|
+| Coming | `--fill`: the full member color with white text |
+| Several members, also the whole family | Equal parts, one per color, with borders slanted at 115° and a white line of 1 px between them. Members with the same color share one part |
+| No known participant | The strong text color, so it is not mistaken for a member or an action |
+| Running, in the day panel and the agenda | A layer of black at 25 % over the fill, from the left up to `--elapsed`, the share of time that has passed |
+| Ended, or on a past day | White with muted text of weight 400 and a 1.5 px outline (`--outline`) with the same parts, without lines |
+| Hovered | A layer of black at 15 % over a fill; the soft surface in an ended one |
+| Focused | The shared outline, set apart from the fill by 2 px of white; in the week it lies inside |
+
+All appointments have the 1.5 px border, transparent over a fill, so nothing moves when one ends. The line between parts is no wider, because it crosses the title.
+
+| Pair | Lowest value |
+|---|---|
+| White text on a member color | 6.03:1 (coral) |
+| White text on a hovered color | 7.61:1 (coral) |
+| White text on the darker part | 8.92:1 (coral) |
+| Fill or outline on a day background | 4.87:1 (coral on slate) |
+| Muted text on an ended appointment | 5.76:1, hovered 4.97:1 |
+
+The darker part differs from the fill by only 1.15:1 (neutral) to 1.48:1 (coral), so the row also says when the appointment ends.
+
+A color stands beside the member's name or initials, with these exceptions: appointments in the month and week grids and the dots of compact weeks and the narrow month. For these, the rows of the day panel name the members, and where the panel is omitted, the accessible names do.
 
 ## Day backgrounds
 
@@ -375,7 +399,7 @@ Past days, today, and coming days have different backgrounds, chosen in the sett
 | Violet | `#ebe6f2` | 8.54:1 | 4.70:1 | 4.92:1 |
 | Slate | `#e5e7eb` | 8.45:1 | 4.65:1 | 4.87:1 |
 
-The state never depends on color alone: today has its number in a filled circle and the word "Today" (in the narrow month a filled tile and "today" in the accessible name), past days use a lighter weight, muted text, and outlined markers, and appointments that ended earlier today look like past ones. Coming days have a bold number and solid markers. On a tinted day, entries get a white edge. Days outside the heading's month are not dimmed, because dimming means "past"; they name their month where it changes.
+The state never depends on color alone: today has its number in a filled circle and the word "Today" (in the narrow month a filled tile and "today" in the accessible name), past days use a lighter weight, muted text, outlined instead of filled appointments, and outlined dots, and appointments that ended earlier today look like past ones. Coming days have a bold number, filled appointments, and solid dots. Days outside the heading's month are not dimmed, because dimming means "past"; they name their month where it changes.
 
 ## Calendar patterns
 
@@ -385,15 +409,15 @@ All grids expose roles and labels, scroll inside their own region, and never cau
 |---|---|---|
 | Calendar header | One row: period heading, the stepping control (previous, Today, next), view switch (icons), "+" (the only way to start a new appointment); below it the member filter | The view switch is a group with `aria-pressed`. While another period loads, the previous calendar stays with a loading status; an empty period shows the grid with a short notice; an error shows an alert with Retry |
 | Month grid | `role="grid"`, weekdays Monday first, five weeks with the centered one in the middle; rows are compact (64 px) for past weeks, tallest for the centered week | Selecting a day never opens the editor. Arrow keys move between days; Page Up, Page Down, and (above 1200 px, while the page does not scroll) the wheel move by one week and keep the selection. `aria-current="date"` marks today, `aria-selected` the selected day |
-| Entry and multi-day bar | Entry: marker, start time, title on one line. Bar: full member color across its days, one per week | As many rows as fit, three at least; then "+N more", which selects the day. In a past week, a day with several appointments shows markers and their number instead, and a bar appears only if none of its days there has another appointment. Entries and bars are for reading only: a click on one selects the day under it, and the day panel opens the appointment |
-| Week | Day header buttons, all-day row, "Hourly schedule" region (62 px hours) starting at 07:00. One aligned grid: all three reserve the same space for a scrollbar (`scrollbar-gutter: stable`), so their column edges match with classic and overlay scrollbars; column lines run through all three; lines are `--grid-line`, the strong text color at 11 %, visible on every day background; "All day" is aligned and colored like the hour labels | Focus outlines in the header and the all-day row lie inside, so they are not cut. Overlapping appointments share the column side by side; an empty slot only selects the day; the current time is a line on today; appointments of an hour or less show markers at the top right |
+| Entry and multi-day bar | Entry: start time and title on one line. Bar: title, across its days, one per week. Both have the [colors of their members](#appointment-colors) and no initials | As many rows as fit, three at least; then "+N more", which selects the day. In a past week, a day with several appointments shows a dot per member and the number of appointments instead; many dots wrap into a second line, and a bar appears only if none of its days there has another appointment. Entries and bars are for reading only: a click on one selects the day under it, and the day panel opens the appointment |
+| Week | Day header buttons, all-day row, "Hourly schedule" region (62 px hours) starting at 07:00. One aligned grid: all three reserve the same space for a scrollbar (`scrollbar-gutter: stable`), so their column edges match with classic and overlay scrollbars; column lines run through all three; lines are `--grid-line`, the strong text color at 11 %, visible on every day background; "All day" is aligned and colored like the hour labels | Focus outlines lie inside, so they are not cut. Appointments have the [colors of their members](#appointment-colors). Overlapping appointments share the column side by side; an empty slot only selects the day; the current time is a line on today with a white edge, so it also shows on a fill; the wide all-day row shows titles only |
 | Agenda | 30 days in one list, the date in a column beside its appointments (above them at 680 px or less), one line per appointment, days without appointments omitted; an appointment over several days appears on each with its last day | Selecting a date selects the day; the current time is marked between today's appointments |
-| Event row | Start and end time or "All day", title, location, markers; used in the day panel and agenda | Ended appointments are neutral and muted; the next one today says how long until it starts. Accessible name: date, time, title, participants, "repeats" |
-| Day panel | Header: the stepping control for the day at the left, the date as heading with relative day and count below, and a quiet close button at the right. The arrows stay in place when the texts change or close appears, and long texts wrap. Then all-day first, then timed by start; on today the current time stands above what is running or still to come, a running timed appointment (never an all-day one) fills from the left with its member color at 22 % by the share of time passed, with `--color-text` for its secondary text, and says when it ends if that is today, and the next one when it starts | Free day: "Nothing planned" and no second add button. A press shows the close button, which fades after about 3 s without interaction, ignores pointers while invisible, and stays reachable by keyboard; Escape closes the day. Omitted in the agenda at 1200 px or less and in the week at 680 px or less |
+| Event row | Start and end time or "All day", title, and a second line with the members' names, or "Whole family" when all of a family with more than two take part, then location, last day, and waiting time ("Ben · Main Street 4, starts in 50 minutes"); used in the day panel and agenda | It has the [colors of its members](#appointment-colors) and is outlined once it has ended; the next one today says how long until it starts. Accessible name: date, time, title, participants, "repeats" |
+| Day panel | Header: the stepping control for the day at the left, the date as heading with relative day and count below, and a quiet close button at the right. The arrows stay in place when the texts change or close appears, and long texts wrap. Then all-day first, then timed by start; on today the current time stands above what is running or still to come, a running timed appointment (never an all-day one) is darker from the left by the share of time passed, and says when it ends if that is today, and the next one when it starts | Free day: "Nothing planned" and no second add button. A press shows the close button, which fades after about 3 s without interaction, ignores pointers while invisible, and stays reachable by keyboard; Escape closes the day. Omitted in the agenda at 1200 px or less and in the week at 680 px or less |
 | Appointment flow | Details, editor, scope choice, reset warning, delete confirmation, and conflict replace each other, in the panel above 1200 px (with Back) and in the dialog otherwise (with Close) | Focus moves into each step and back to the appointment or the day heading. The editor shows title, date, times, members, and all-day; end date, repeat, location, and notes are added on demand. Moving the start keeps the length. In the panel, unsaved input is only replaced after "Discard changes"; changing period, view, or filter keeps the editor |
 | Time and weather | What the panel shows until a day is selected, and again after the chosen pause without a click, touch, key, or scroll on the page (also from an appointment's details; never while the editor, a follow-up step, or another dialog is open). It replaces the day: a card with time and date at the left, current temperature and condition at the right, and below a line the place and today's lowest and highest temperature; then two bordered groups, the coming hours and the next three days (weekday, icon, lowest, bar on a scale common to the three days, highest); credit link | Updates every minute. Without a place, while loading, and without weather the card shows time and date alone, followed by "Choose a place" or status text. A missing value is left out. Bars are hidden from assistive technology; conditions have text or an accessible name as well as an icon; degrees Celsius |
 | Member filter | Group of buttons: a round "Whole family" icon button, then marker and name per member | Exactly one is pressed; at 680 px or less the name stays as accessible name only |
-| Member marker | Initials on the member color; "All" for the whole family; dots only in the narrow month | Dots are decorative: the day's accessible name lists the members |
+| Member marker | Initials on the member color beside the name, in the filter, details, editor, and settings; dots of 6 px in the narrow month, the narrow week's row of days, and compact weeks | Appointments have no markers. Dots are decorative: the day's accessible name or its list in the day panel names the members. Dots of past days are outlined |
 | Color picker | Radio group "Color" with swatch and visible name; for day colors with a preview of the states | Arrow keys move the selection; the selected one has a check mark. A background used by another state is dashed, disabled, and names that state |
 | Settings page | Sections Family, Day panel (a select for the pause after which an unused day closes), Place and time (place with choose, change, remove; time zone for information), Day colors (rows with a sample, edit, reset all); two columns, one at 900 px or less | Each section loads and fails on its own; member rows have color marker, name, upcoming count, edit, and remove with its impact |
 | Place search | Dialog with a "Town or city" field, search button, and results with region and country | Searches only on submit; "No place was found" keeps the input |
@@ -415,7 +439,7 @@ The end of every scrolling area under the voice button has 88 px of room; see [v
 
 ## Accessibility and motion of the calendar
 
-- Focus is a 3 px indigo outline with a 2 px offset on every interactive element; it is white on the weather card and lies inside the week's header and all-day row.
+- Focus is a 3 px indigo outline with a 2 px offset on every interactive element; it is white on the weather card, lies inside in the week, and is set apart from an appointment's fill by 2 px of white.
 - Every control has a visible label or accessible name.
 - Text pairs meet 4.5:1 and essential control boundaries 3:1; the pairs above are the verified set.
 - Under `prefers-reduced-motion: reduce` all animations and transitions are shortened to 0.01 ms; the close button, dialogs, and period changes still happen.
