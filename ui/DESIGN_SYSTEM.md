@@ -223,7 +223,7 @@ A page below a navigation entry keeps its parent marked.
 
 ## Authentication layout
 
-`AuthLayout` (`src/components/AuthLayout.tsx`) frames signing in and registration. The products use it only until authBuddy serves these pages (root change `add-single-sign-on`); from then on authBuddy is its only user.
+`AuthLayout` frames signing in and registration. authBuddy's UI is its only user and holds the component ([`authBuddy/ui`](../../authBuddy/ui/src/components/AuthLayout.tsx)); the products have no such pages (root capability `homebuddy-single-sign-on`), so calendarBuddy implements nothing of this section.
 
 - **Card:** centered with 40 by 48 px around it, up to 1344 px wide and at least `min(920px, 100vh - 80px)` high, white, radius 24 px, shadow `0 12px 44px rgb(30 42 74 / 8%)`. Two columns: form and story, 1.06 to 0.94, and 1 to 0.8 at 900 px or less.
 - **Form side:** 42 px, `clamp(36px, 5vw, 70px)`, and 30 px padding. The brand at the top, the privacy sentence (11 px, muted) at the bottom, and between them, centered in the height, a column of up to 560 px: eyebrow (13 px, 700, capitals, 0.09 em, primary), `h1` (`clamp(28px, 3vw, 36px)`), description (muted, 12 px below the title and 38 px above the form), the form with 22 px between its parts, and 28 px below it the link to the other page (13 px; links in the primary color, weight 600).
@@ -281,6 +281,8 @@ calendarBuddy shows no such states and has no implementation of the badge.
 | Loading over shown data | The previous data stays visible until the new data replaces it. The status text takes no height, so nothing moves |
 | Error | A notice with "Retry" in place of the data that could not be loaded, never an empty or zero state; the rest of the page keeps working |
 | Error of an action | `.error-message` with `role="alert"` beside the action; input and shown data stay |
+| Sign-in in progress or unavailable | Before anything of the user is shown: `.empty-state` on a surface of up to 460 px in the middle of the page, without the shell; title, one sentence with `role="status"`, and a primary button where the user can try again |
+| Signing out failed | A dialog that says that the user is still signed in, with "Close" and "Try again" |
 
 ## Stability
 
@@ -302,7 +304,6 @@ calendarBuddy itself differs from the rules above in these places. Other product
 | Place | Rule | calendarBuddy today |
 |---|---|---|
 | Error text of a field | Danger color, 12 px, weight 600 | Inside `.field` the rule for hints wins, so the text is muted with weight 400. Below a group of choices it is red. The danger border and the text itself still show the error |
-| Brand mark in the authentication layout | The product's SVG glyph | The character `▣` |
 | Strip below about 335 px | No sideways scrolling from 320 px | The full brand stays, so the strip is up to about 15 px too wide |
 | View switch of the calendar | Targets of at least 44 by 44 px | Parts of 52 by 42 px in a frame 44 px high |
 | Dense calendar entries | Targets of at least 44 by 44 px | The date in the agenda is at least 36 px high, an all-day appointment in the week 32 px, and "+N more" in the month 24 px; a timed appointment in the week is as high as its duration |

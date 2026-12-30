@@ -4,12 +4,13 @@ import { MemoryRouter } from 'react-router-dom'
 import { afterEach, expect, it, vi } from 'vitest'
 import { accountApi, calendarApi, familyApi } from '../api/calendar'
 import { AppRoutes } from '../App'
-import { clearSession, setSession } from '../auth/storage'
+import { resetSession } from '../auth/session'
+import { signIn } from '../test-utils'
 
-afterEach(() => { cleanup(); clearSession(); vi.restoreAllMocks(); localStorage.clear() })
+afterEach(() => { cleanup(); resetSession(); vi.restoreAllMocks(); localStorage.clear() })
 
 function openAt(path: string) {
-  setSession('token', 'family@example.com')
+  signIn()
   vi.spyOn(accountApi, 'get').mockResolvedValue({ email: 'family@example.com', timeZone: 'Europe/Berlin' })
   vi.spyOn(familyApi, 'list').mockResolvedValue([])
   vi.spyOn(calendarApi, 'range').mockResolvedValue([])
@@ -53,15 +54,13 @@ it('collapses the sidebar, keeps the link names, and remembers the choice', asyn
 })
 
 it('works expanded and collapsible when the browser has no storage', async () => {
-  vi.spyOn(Storage.prototype, 'getItem').mockImplementation(function (this: Storage, key: string) {
-    if (this === localStorage) throw new Error('blocked')
-    return key.endsWith('token') ? 'token' : null
-  })
-  const write = Storage.prototype.setItem
-  vi.spyOn(Storage.prototype, 'setItem').mockImplementation(function (this: Storage, key: string, value: string) {
-    if (this === localStorage) throw new Error('blocked')
-    write.call(this, key, value)
-  })
+  for (const method of ['getItem', 'setItem'] as const) {
+    const original = Storage.prototype[method] as (...args: string[]) => string | null
+    vi.spyOn(Storage.prototype, method).mockImplementation(function (this: Storage, ...args: string[]) {
+      if (this === localStorage) throw new Error('blocked')
+      return original.apply(this, args) as never
+    })
+  }
   openAt('/calendar')
   expect(document.querySelector('.app-shell')).not.toHaveClass('collapsed')
   await userEvent.click(screen.getByRole('button', { name: 'Collapse sidebar' }))
@@ -79,10 +78,4 @@ it('shows a not-found state with a link to the calendar for unknown routes', asy
   expect(await screen.findByRole('heading', { name: 'Page not found' })).toBeInTheDocument()
   await userEvent.click(screen.getByRole('link', { name: 'Go to Calendar' }))
   expect(await screen.findByRole('grid', { name: 'Month calendar' })).toBeInTheDocument()
-})
-
-it('signs out to the login page', async () => {
-  openAt('/calendar')
-  await userEvent.click(screen.getByRole('button', { name: 'Sign out' }))
-  expect(await screen.findByRole('heading', { name: /sign in|welcome/i })).toBeInTheDocument()
 })
