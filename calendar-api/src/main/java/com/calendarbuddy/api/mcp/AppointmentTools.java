@@ -198,7 +198,10 @@ class AppointmentTools {
                         instant(result.endAt(), current.endAt(), series.endAt(), zone, "end"),
                         result.startDate() == null ? null : LocalDate.parse(result.startDate()),
                         result.endDate() == null ? null : LocalDate.parse(result.endDate()),
-                        new HashSet<>(result.participantIds()),
+                        // Named explicitly, they also apply when this occurrence has them already.
+                        arguments.has("participantIds")
+                                ? changed.participantIds()
+                                : new HashSet<>(result.participantIds()),
                         result.recurrence(),
                         series.version());
         boolean scheduleChanged =
@@ -277,7 +280,7 @@ class AppointmentTools {
                 throw LocalTimes.bad(
                         "scope: '" + found.title() + "' repeats; choose this occurrence or all");
             String details = when(found, zone);
-            if (found.participantIds().isEmpty()) details += " · General";
+            if (general(account, found, scope)) details += " · General";
             if (found.recurring())
                 details +=
                         "all".equals(scope)
@@ -330,6 +333,7 @@ class AppointmentTools {
                                                                             series, 0L));
                                             String scope =
                                                     entry.has("scope") ? entry.text("scope") : null;
+                                            boolean general = general(account, found, scope);
                                             appointments.delete(
                                                     account.id(),
                                                     zone,
@@ -348,7 +352,7 @@ class AppointmentTools {
                                                             "when",
                                                             when(found, zone),
                                                             "general",
-                                                            found.participantIds().isEmpty()));
+                                                            general));
                                             return null;
                                         }));
             } catch (ResponseStatusException error) {
@@ -368,6 +372,15 @@ class AppointmentTools {
                         : null;
         return appointments.occurrence(
                 account.id(), zone(account), arguments.number("appointmentId"), date);
+    }
+
+    /** Whether what the scope covers is general: the whole series, or the found occurrence. */
+    private boolean general(AccountPrincipal account, AppointmentResponse found, String scope) {
+        AppointmentResponse affected =
+                found.recurring() && "all".equals(scope)
+                        ? appointments.get(account.id(), zone(account), found.seriesId())
+                        : found;
+        return affected.participantIds().isEmpty();
     }
 
     /** An omitted field keeps its value and an empty one clears it. */

@@ -1,8 +1,9 @@
-import { cleanup, render, screen, waitFor, within } from '@testing-library/react'
+import { act, cleanup, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { accountApi, calendarApi, familyApi, type Account } from '../api/calendar'
 import { AccountProvider } from '../account/AccountProvider'
+import { announceDataChanged } from '../voice/changes'
 import { SettingsPage } from './SettingsPage'
 
 const defaults = { past: 'gray', today: 'indigo', coming: 'white', selected: 'indigo' }
@@ -91,6 +92,21 @@ it('changes the color of general appointments with the keyboard and names the me
   await userEvent.click(within(dialog).getByRole('button', { name: 'Save' }))
   await waitFor(() => expect(row).toHaveTextContent('indigo'))
   await waitFor(() => expect(change).toHaveFocus())
+})
+
+it('keeps a saved color when an older answer arrives after it', async () => {
+  vi.spyOn(accountApi, 'setGeneralColor').mockResolvedValue({ ...account, generalColor: 'indigo' })
+  open()
+  const change = await screen.findByRole('button', { name: 'Change color for general appointments' })
+  let answer!: (value: Account) => void
+  vi.mocked(accountApi.get).mockImplementationOnce(() => new Promise(resolve => { answer = resolve }))
+  act(() => announceDataChanged())
+  await userEvent.click(change)
+  await userEvent.click(radio('Indigo'))
+  await userEvent.click(button('Save'))
+  await waitFor(() => expect(change.closest('li')).toHaveTextContent('indigo'))
+  await act(async () => answer({ ...account, generalColor: 'graphite' }))
+  expect(change.closest('li')).toHaveTextContent('indigo')
 })
 
 it('offers the color of general appointments to a family without members, but graphite to nobody else', async () => {

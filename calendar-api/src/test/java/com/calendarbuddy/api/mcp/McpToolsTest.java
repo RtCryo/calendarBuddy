@@ -645,6 +645,69 @@ class McpToolsTest {
     }
 
     @Test
+    void keepsTheSeriesApartFromOneGeneralOccurrence() throws Exception {
+        UUID account = UUID.randomUUID();
+        long ada = member(account, "Ada");
+        long id =
+                create(
+                                account,
+                                Map.of(
+                                        "title",
+                                        "Swim",
+                                        "start",
+                                        "2026-11-03T17:00",
+                                        "recurrence",
+                                        WEEKLY,
+                                        "participantIds",
+                                        List.of(ada)))
+                        .get("appointmentId")
+                        .asLong();
+        Map<String, Object> occurrence =
+                Map.of("appointmentId", id, "occurrenceDate", "2026-11-10");
+        Map<String, Object> change = new java.util.HashMap<>(occurrence);
+        change.put("participantIds", List.of());
+        call(account, "update_appointment", change);
+
+        // A new title of the series leaves its participants alone.
+        Map<String, Object> rename = new java.util.HashMap<>(occurrence);
+        rename.put("title", "Dive");
+        assertThat(call(account, "preview_update_appointment_series", rename).toString())
+                .doesNotContain("General", "New participants");
+        call(
+                account,
+                "update_appointment_series",
+                preview(account, "preview_update_appointment_series", rename));
+        assertThat(find(account, "2026-11-01", "2026-11-30"))
+                .extracting(item -> item.get("general").asBoolean())
+                .containsExactly(false, true, false, false);
+
+        // Deleting everything is about Ada's series, deleting this one about a general occurrence.
+        for (String scope : List.of("all", "this")) {
+            Map<String, Object> target = new java.util.HashMap<>(occurrence);
+            target.put("scope", scope);
+            assertThat(
+                            call(
+                                            account,
+                                            "preview_delete_appointments",
+                                            Map.of("appointments", List.of(target)))
+                                    .toString()
+                                    .contains("General"))
+                    .isEqualTo(scope.equals("this"));
+        }
+
+        // Asked for explicitly, the series becomes general through this occurrence too.
+        assertThat(call(account, "preview_update_appointment_series", change).toString())
+                .contains("New participants: General");
+        call(
+                account,
+                "update_appointment_series",
+                preview(account, "preview_update_appointment_series", change));
+        assertThat(find(account, "2026-11-01", "2026-11-30"))
+                .extracting(item -> item.get("general").asBoolean())
+                .containsExactly(true, true, true, true);
+    }
+
+    @Test
     void changesTheColorOfGeneralAppointments() throws Exception {
         UUID account = UUID.randomUUID();
         assertThat(call(account, "get_context", Map.of()).get("generalColor").asString())

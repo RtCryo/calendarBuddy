@@ -133,3 +133,7 @@ The editor SHALL provide title, date, start and end time, participants, and an a
 #### Scenario: Assign a general appointment
 - **WHEN** a user edits a general appointment, chooses Ben, and saves
 - **THEN** it belongs to Ben and has his color
+
+#### Scenario: General occurrence of a member's series
+- **WHEN** one occurrence of Anna's series is general and a user changes only its title and chooses all occurrences
+- **THEN** the series has the new title and still belongs to Anna
