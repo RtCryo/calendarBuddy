@@ -1,8 +1,7 @@
 import type { CSSProperties } from 'react'
 import type { Appointment, Member } from '../api/calendar'
-import { appearance, eventKey, eventName, isOver } from './appearance'
+import { appearance, eventKey, eventName, isOver, memberFill } from './appearance'
 import { dayMonth, minutesBetween, spanOf, toLocal } from './dates'
-import { Markers } from './MemberMarkers'
 
 const waitLabel = (verb: 'starts' | 'ends', minutes: number) => {
   if (minutes < 60) return `${verb} in ${minutes} ${minutes === 1 ? 'minute' : 'minutes'}`
@@ -14,7 +13,7 @@ const waitLabel = (verb: 'starts' | 'ends', minutes: number) => {
 export function EventRow({ event, day, today, now, members, next, line, onOpen }: {
   event: Appointment; day: string; today: string; now: string; members: Member[]; next?: boolean; line?: boolean; onOpen: (event: Appointment) => void
 }) {
-  const { people, everyone, tone } = appearance(event, members)
+  const { people, everyone, colors } = appearance(event, members)
   const [first, last] = spanOf(event)
   const soon = next ? waitLabel('starts', minutesBetween(now, toLocal(event.startAt))) : ''
   const running = day === today && !event.allDay && toLocal(event.startAt) <= now && !isOver(event, now)
@@ -23,26 +22,24 @@ export function EventRow({ event, day, today, now, members, next, line, onOpen }
   const elapsed = running ? minutesBetween(toLocal(event.startAt), now) / minutesBetween(toLocal(event.startAt), toLocal(event.endAt)) * 100 : 0
   // "ends in" already says that a running appointment ends today.
   const until = last === first || (running && last === today) ? '' : `until ${last === today ? 'today' : dayMonth(last)}`
-  const details = [event.location, event.allDay ? '' : until, wait].filter(Boolean).join(', ')
-  const names = people.map(member => member.name).join(', ')
+  const who = everyone ? 'Whole family' : people.map(member => member.name).join(', ')
+  // The panel's all-day row says at its end until when it lasts.
+  const details = [event.location, event.allDay && !line ? '' : until, wait].filter(Boolean).join(', ')
+  const text = <span className="row-text"><span className="row-title">{event.title}{event.recurring && <span aria-hidden="true"> ↻</span>}</span>
+    <span className="row-note">{[who, details].filter(Boolean).join(' · ')}</span></span>
   return <button type="button" data-event={eventKey(event)} onClick={() => onOpen(event)}
-    className={`event-row ${tone}${event.allDay ? ' all-day' : ''}${isOver(event, now) || day < today ? ' over' : ''}${running ? ' running' : ''}`}
-    style={running ? { '--elapsed': `${Math.round(elapsed)}%` } as CSSProperties : undefined}
+    className={`appointment event-row${event.allDay ? ' all-day' : ''}${isOver(event, now) || day < today ? ' over' : ''}${running ? ' running' : ''}`}
+    style={{ ...memberFill(colors), ...(running && { '--elapsed': `${Math.round(elapsed)}%` }) } as CSSProperties}
     aria-label={`${eventName(event, day, members)}${event.location ? `, at ${event.location}` : ''}${wait ? `, ${wait}` : ''}`}>
     {line ? <>
       <span className="row-time">{event.allDay ? 'All day' : `${toLocal(event.startAt).slice(11)}–${toLocal(event.endAt).slice(11)}`}</span>
-      <span className="row-text"><span className="row-title">{event.title}{event.recurring && <span aria-hidden="true"> ↻</span>}</span>
-        <span className="row-note">{details}</span></span>
-      <Markers people={people} everyone={everyone} />
+      {text}
     </> : event.allDay ? <>
-      <Markers people={people} everyone={everyone} />
-      <span className="row-title">{event.title}{event.recurring && <span aria-hidden="true"> ↻</span>}</span>
+      {text}
       <span className="row-note">{['All day', until].filter(Boolean).join(', ')}</span>
     </> : <>
       <span className="row-time"><span>{toLocal(event.startAt).slice(11)}</span><span>{toLocal(event.endAt).slice(11)}</span></span>
-      <span className="row-text"><span className="row-title">{event.title}{event.recurring && <span aria-hidden="true"> ↻</span>}</span>
-        <span className="row-note">{details || names}</span></span>
-      <Markers people={people} everyone={everyone} />
+      {text}
     </>}
   </button>
 }

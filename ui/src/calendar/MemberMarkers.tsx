@@ -9,9 +9,8 @@ export function MemberBadge({ member, showName = false }: { member: Member; show
   </span>
 }
 
-/** The markers of an appointment, decorative: its accessible name or text lists the members. */
-export function Markers({ people, everyone }: { people: Member[]; everyone: boolean }) {
-  return <span className="markers" aria-hidden="true">{everyone
-    ? <span className="marker marker-all">All</span>
-    : people.map(member => <span key={member.id} className={`marker member-${member.color}`}>{initials(member.name)}</span>)}</span>
+/** One dot per member where there is no room for more, decorative: the day's name or its list names them. */
+export function MemberDots({ members }: { members: Member[] }) {
+  return <span className="day-dots" aria-hidden="true">{members.map(member =>
+    <span key={member.id} className={`dot member-${member.color}`} />)}</span>
 }

@@ -174,7 +174,7 @@ it('leaves the wheel alone while the page itself scrolls', async () => {
   expect(where().get('at')).toBeNull()
 })
 
-it('shows bars once, three rows with the rest behind "+N more", and markers in compact weeks', async () => {
+it('shows bars once, three rows with the rest behind "+N more", and dots in compact weeks', async () => {
   clock()
   const busy = [1, 2, 3, 4, 5].map(id => timed(id, `Task ${id}`, `2026-10-15T0${id}:00`, `2026-10-15T0${id}:30`))
   range([...busy, wholeDays(20, 'Holidays', '2026-10-19', '2026-10-21'),
@@ -188,7 +188,7 @@ it('shows bars once, three rows with the rest behind "+N more", and markers in c
   expect(cell('2026-10-19')).toHaveTextContent('Holidays')
 
   expect(cell('2026-10-06')).toHaveTextContent('2 events')
-  expect(cell('2026-10-06').querySelectorAll('.marker')).toHaveLength(3)
+  expect(cell('2026-10-06').querySelectorAll('.summary .dot')).toHaveLength(3)
   expect(within(screen.getByRole('grid')).queryByText('Judo')).not.toBeInTheDocument()
 
   await userEvent.click(button(/3 more appointments/))
@@ -300,6 +300,86 @@ it('marks the current time above a running appointment, which says when it ends'
   // 10 of its 46 minutes have passed; nothing else is filled.
   expect(list.children[2]).toHaveStyle({ '--elapsed': '22%' })
   expect(list.querySelectorAll('.running')).toHaveLength(1)
+})
+
+/** The hex colors of an appointment's fill, in their order. */
+const fillOf = (node: Element) => (node as HTMLElement).style.getPropertyValue('--fill').match(/#[0-9a-f]{6}/g)
+const [CORAL, TEAL, AMBER] = ['#ad3d2d', '#116653', '#895500']
+const entryOf = (title: string, scope: Element = document.body) => [...scope.querySelectorAll('.appointment')].find(node => node.textContent!.includes(title))!
+
+it('fills month entries and bars with the members\' colors and outlines them once over', async () => {
+  clock()
+  range([timed(1, 'Dentist', '2026-10-16T09:30', '2026-10-16T10:15', { participantIds: [2] }),
+    timed(2, 'Cinema', '2026-10-16T18:00', '2026-10-16T19:00', { participantIds: [2, 1] }),
+    wholeDays(3, 'Holidays', '2026-10-19', '2026-10-21', { participantIds: [1, 2, 3] }),
+    timed(4, 'Unknown', '2026-10-22T18:00', '2026-10-22T19:00', { participantIds: [99] }),
+    timed(5, 'Breakfast', '2026-10-14T07:00', '2026-10-14T08:00', { participantIds: [1, 2] })])
+  renderAt('/calendar', true)
+  const month = await grid()
+  expect(fillOf(entryOf('Dentist', month))).toEqual([TEAL])
+  expect(entryOf('Dentist', month)).toHaveTextContent(/^10:30Dentist$/)
+  expect(fillOf(entryOf('Cinema', month))).toEqual([CORAL, TEAL])
+  expect(fillOf(entryOf('Holidays', month))).toEqual([CORAL, TEAL, AMBER])
+  expect(entryOf('Holidays', month)).toHaveClass('bar')
+  expect(entryOf('Holidays', month).textContent).toBe('Holidays')
+  expect((entryOf('Unknown', month) as HTMLElement).style.getPropertyValue('--fill')).toContain('var(--color-text-strong)')
+  expect(entryOf('Breakfast', month)).toHaveClass('over')
+  expect((entryOf('Breakfast', month) as HTMLElement).style.getPropertyValue('--outline')).toBe(`linear-gradient(90deg, ${CORAL} 0% 50%, ${TEAL} 50% 100%)`)
+  expect(entryOf('Cinema', month)).not.toHaveClass('over')
+})
+
+it('outlines the part of a longer appointment that lies on past days', async () => {
+  clock('2026-10-20T08:00:00Z')
+  range([wholeDays(1, 'Holidays', '2026-10-15', '2026-10-21'), timed(2, 'Night shift', '2026-10-19T21:00', '2026-10-20T18:00')])
+  const month = renderAt('/calendar', true)
+  await grid()
+  const bars = [...document.querySelectorAll('.bar')].filter(node => node.textContent === 'Holidays')
+  expect(bars.map(node => node.classList.contains('over'))).toEqual([true, false])
+  month.unmount()
+
+  renderAt('/calendar?view=week')
+  const week = await screen.findByRole('group', { name: 'Week calendar' })
+  expect(within(week).getAllByRole('button', { name: /Night shift/ }).map(node => node.classList.contains('over'))).toEqual([true, false])
+  expect(within(week).getAllByRole('button', { name: /Holidays/ }).map(node => node.classList.contains('over'))).toEqual([true, false, false])
+})
+
+it('fills week blocks and all-day rows without initials and names everyone for assistive technology', async () => {
+  clock()
+  range([timed(1, 'Cinema', '2026-10-16T18:00', '2026-10-16T19:00', { participantIds: [1, 2] }),
+    timed(2, 'Dentist', '2026-10-13T09:00', '2026-10-13T10:00', { participantIds: [3] }),
+    wholeDays(3, 'Trip', '2026-10-17', '2026-10-17', { participantIds: [1, 2, 3] })])
+  renderAt('/calendar?view=week', true)
+  await screen.findByRole('group', { name: 'Week calendar' })
+  const block = button(/Cinema/)
+  expect(fillOf(block)).toEqual([CORAL, TEAL])
+  expect(block).toHaveTextContent(/^Cinema\d\d:\d\d–\d\d:\d\d$/)
+  expect(block).toHaveAccessibleName(/with Anna and Ben$/)
+  expect(button(/Dentist/)).toHaveClass('over')
+  expect(fillOf(button(/Trip/))).toEqual([CORAL, TEAL, AMBER])
+  expect(button(/Trip/)).toHaveAccessibleName(/with Anna and Ben and Leo$/)
+})
+
+it('names the members in the rows of the day panel and the agenda', async () => {
+  clock()
+  const items = [timed(1, 'Dentist', '2026-10-15T09:30', '2026-10-15T10:15', { participantIds: [2], location: 'Main Street 4' }),
+    timed(2, 'Cinema', '2026-10-15T18:00', '2026-10-15T19:00', { participantIds: [1, 2] }),
+    timed(3, 'Dinner', '2026-10-15T20:00', '2026-10-15T21:00', { participantIds: [1, 2, 3], location: 'Home' }),
+    wholeDays(4, 'Trip', '2026-10-15', '2026-10-17', { participantIds: [3], location: 'Hamburg' })]
+  range(items)
+  const page = renderAt('/calendar?date=2026-10-15')
+  await grid()
+  const notes = (scope: Element) => Object.fromEntries([...scope.querySelectorAll('.event-row')].map(row =>
+    [row.querySelector('.row-title')!.textContent, row.querySelector('.row-text .row-note')!.textContent]))
+  expect(notes(panel())).toEqual({ Dentist: 'Ben · Main Street 4', Cinema: 'Anna, Ben', Dinner: 'Whole family · Home', Trip: 'Leo · Hamburg' })
+  expect(within(panel()).getByRole('button', { name: /Trip/ })).toHaveTextContent('All day, until 17 October')
+  expect(within(panel()).getByRole('button', { name: /Dinner, with Anna and Ben and Leo, at Home/ })).toBeInTheDocument()
+  expect(fillOf(entryOf('Dinner', panel()))).toEqual([CORAL, TEAL, AMBER])
+  page.unmount()
+
+  renderAt('/calendar?view=agenda')
+  const agenda = await screen.findByRole('list', { name: 'Agenda' })
+  expect(notes(within(agenda).getAllByRole('listitem')[0])).toEqual({ Dentist: 'Ben · Main Street 4', Cinema: 'Anna, Ben',
+    Dinner: 'Whole family · Home', Trip: 'Leo · Hamburg, until 17 October' })
 })
 
 it('steps to the next day, also into a week that was not visible', async () => {

@@ -1,13 +1,36 @@
+import type { CSSProperties } from 'react'
 import type { Appointment, Member } from '../api/calendar'
 import { spanOf, timeLabel, toLocal, fullDate, dayMonth } from './dates'
+import { solids } from './dayColors'
 
-/** Participants in the family's order, and the color the appointment takes. */
+/** The fill of an appointment without a known participant: neither a member color nor the action color. */
+const NEUTRAL = 'var(--color-text-strong)'
+
+/** Participants in the family's order, and their distinct colors in the same order. */
 export function appearance(event: Appointment, members: Member[]) {
   const people = members.filter(member => event.participantIds.includes(member.id))
-  // Primary is also a member color, so the whole family has its own neutral look.
   const everyone = members.length > 2 && people.length === members.length
-  return { people, everyone, tone: everyone || !people.length ? 'whole-family' : `member-${people[0].color}` }
+  const colors = [...new Set(people.map(member => solids[member.color]))]
+  return { people, everyone, colors: colors.length ? colors : [NEUTRAL] }
 }
+
+/** Equal parts with hard edges, one per color, with a white line of the given width between them. */
+function parts(angle: number, colors: string[], line: number) {
+  const edge = (index: number, offset: number) => {
+    const share = `${Number((index / colors.length * 100).toFixed(3))}%`
+    return offset ? `calc(${share} ${offset < 0 ? '-' : '+'} ${Math.abs(offset)}px)` : share
+  }
+  const stops = colors.flatMap((color, index) => {
+    const last = index === colors.length - 1
+    const part = `${color} ${index ? edge(index, line / 2) : '0%'} ${last ? '100%' : edge(index + 1, -line / 2)}`
+    return last || !line ? [part] : [part, `white ${edge(index + 1, -line / 2)} ${edge(index + 1, line / 2)}`]
+  })
+  return `linear-gradient(${angle}deg, ${stops.join(', ')})`
+}
+
+/** The custom properties from which the stylesheet's `.appointment` draws its fill and, once over, its outline. */
+export const memberFill = (colors: string[]) =>
+  ({ '--fill': parts(115, colors, 1), '--outline': parts(90, colors, 0) }) as CSSProperties
 
 export function eventName(event: Appointment, day: string, members: Member[]) {
   const { people } = appearance(event, members)

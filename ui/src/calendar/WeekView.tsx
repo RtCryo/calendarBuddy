@@ -1,10 +1,10 @@
 import { useLayoutEffect, useRef } from 'react'
-import { appearance, eventKey, eventName, isOver } from './appearance'
+import { appearance, eventKey, eventName, isOver, memberFill } from './appearance'
 import { fullDate, timeLabel, toLocal } from './dates'
-import { dayName, dayState } from './dayName'
+import { dayName, dayState, participants } from './dayName'
 import { EventRow } from './EventRow'
 import { eventsOn, HOUR_HEIGHT, layoutDay } from './layout'
-import { Markers } from './MemberMarkers'
+import { MemberDots } from './MemberMarkers'
 import type { ViewProps } from './viewProps'
 
 const hourText = (hour: number) => `${String(hour).padStart(2, '0')}:00`
@@ -25,8 +25,7 @@ export function WeekView({ days, narrow, focus, members, events, today, now, sel
         aria-label={dayName(day, today, dayEvents, members, true)}>
         <span>{day === today ? 'Today' : fullDate(day).slice(0, 3)}</span>
         <span className="day-number">{Number(day.slice(-2))}</span>
-        <span className="day-dots" aria-hidden="true">{members.filter(member => dayEvents.some(event => event.participantIds.includes(member.id)))
-          .map(member => <span key={member.id} className={`dot member-${member.color}`} />)}</span>
+        <MemberDots members={participants(dayEvents, members)} />
       </button>
     })}</div>}
     <div className={`week-wrap surface${narrow ? ' single' : ''}`} role="group" aria-label="Week calendar">
@@ -45,17 +44,14 @@ export function WeekView({ days, narrow, focus, members, events, today, now, sel
           {columns.map(day => <div key={day} className={`hour-cell ${dayState(day, today, null)}`}><button type="button" tabIndex={-1}
             aria-label={`Select ${fullDate(day)} at ${hourText(hour)}`} onClick={() => onSelect(day)} /></div>)}</div>)}</div>
         <div className="week-events-layer">{columns.map(day => <div className="week-events-day" key={day}>
-          {layoutDay(day, eventsOn(events, day).filter(event => !event.allDay)).map(({ event, start, end, column, columns: width }) => {
-            const { people, everyone, tone } = appearance(event, members)
-            return <div key={eventKey(event)} className="week-event-position"
+          {layoutDay(day, eventsOn(events, day).filter(event => !event.allDay)).map(({ event, start, end, column, columns: width }) =>
+            <div key={eventKey(event)} className="week-event-position"
               style={{ top: `${start / 60 * HOUR_HEIGHT}px`, height: `${Math.max(28, (end - start) / 60 * HOUR_HEIGHT)}px`, left: `${column / width * 100}%`, width: `${100 / width}%` }}>
-              <button type="button" data-event={eventKey(event)} className={`block ${tone}${end - start <= 60 ? ' short' : ''}${isOver(event, now) ? ' over' : ''}`}
-                aria-label={eventName(event, day, members)} onClick={() => onOpen(event, day)}>
+              <button type="button" data-event={eventKey(event)} className={`appointment block${day < today || isOver(event, now) ? ' over' : ''}`}
+                style={memberFill(appearance(event, members).colors)} aria-label={eventName(event, day, members)} onClick={() => onOpen(event, day)}>
                 <span className="entry-title">{event.title}{event.recurring && <span aria-hidden="true"> ↻</span>}</span>
                 <span className="entry-time">{timeLabel(event)}–{toLocal(event.endAt).slice(11)}</span>
-                <Markers people={people} everyone={everyone} />
-              </button></div>
-          })}
+              </button></div>)}
           {day === today && <div className="now-line" style={{ top: `${minutesNow / 60 * HOUR_HEIGHT}px` }}><span className="sr-only">Now {now.slice(11)}</span></div>}
         </div>)}</div>
       </div>
