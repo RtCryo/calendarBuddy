@@ -175,6 +175,8 @@ describe('renewal', () => {
     await start(grant('first'), grant('other', 'account-2'))
     await passed(840_000)
     expect(reload).toHaveBeenCalledTimes(1)
+    // Whoever waits for a renewal now waits until the page has loaded again.
+    expect(await Promise.race([renew(), Promise.resolve('waiting')])).toBe('waiting')
     expect(currentToken()).toBeNull()
     expect(getSession()).toMatchObject({ phase: 'leaving', email: null })
     expect(replace).not.toHaveBeenCalled()
@@ -223,7 +225,8 @@ describe('signing out', () => {
     expect(auth.mock.calls[0][0]).toBe('/api/auth/logout')
     expect(currentToken()).toBeNull()
     await sentTo()
-    expect(pending().returnPath).toBe('/calendar')
+    expect(replace).toHaveBeenCalledWith('https://auth.localhost/')
+    expect(sessionStorage.length).toBe(0)
   })
 
   it.each([403, 503, 'offline'] as const)('keeps the session after %s', async answer => {
@@ -248,20 +251,18 @@ describe('signing out', () => {
     expect(currentToken()).toBeNull()
   })
 
-  it('goes on to sign-in once, to the calendar, when a renewal is refused while signing out', async () => {
-    window.history.replaceState({}, '', '/settings')
+  it('starts no sign-in of its own when a renewal is refused while signing out', async () => {
     await start(grant('first'))
     let answer = (_response: Response) => {}
     vi.stubGlobal('fetch', vi.fn((url: string) => url.endsWith('logout')
       ? new Promise<Response>(resolve => { answer = resolve })
       : Promise.resolve(new Response('{}', { status: 401 }))))
     const leaving = signOut()
-    await renew()
+    expect(await renew()).toBe('gone')
     answer(new Response(null, { status: 204 }))
     expect(await leaving).toBe(true)
     await sentTo()
-    expect(replace).toHaveBeenCalledTimes(1)
-    expect(pending().returnPath).toBe('/calendar')
+    expect(replace.mock.calls).toEqual([['https://auth.localhost/']])
   })
 })
 
@@ -291,7 +292,8 @@ describe('callback page', () => {
     expect(JSON.parse(String(init.body))).toEqual({ clientId: 'calendarbuddy', code: 'the-code',
       codeVerifier: 'the-verifier', redirectUri: 'https://calendar.localhost/auth/callback' })
     expect(getSession()).toMatchObject({ phase: 'ready', returnPath: '/settings' })
-    expect(stored()).not.toMatch(/the-code|the-verifier|the-state|first-token/)
+    // The spent state stays, so that the back button does not end on an error page.
+    expect(stored()).not.toMatch(/the-code|the-verifier|first-token/)
   })
 
   it.each([
@@ -319,6 +321,18 @@ describe('callback page', () => {
     expect(auth).toHaveBeenCalledTimes(1)
     expect(getSession().phase).toBe('failed')
     expect(replace).not.toHaveBeenCalled()
+  })
+
+  it('opens the page again, without an exchange, when the same sign-in is answered a second time', async () => {
+    callback('#code=first&state=the-state')
+    await start(grant('first'))
+    resetSession()
+    window.history.replaceState({}, '', '/auth/callback#code=second&state=the-state')
+    const auth = await start(grant('again'))
+    expect(auth.mock.calls.map(call => call[0])).toEqual(['/api/auth/refresh'])
+    expect(getSession()).toMatchObject({ phase: 'ready', returnPath: '/settings' })
+    expect(window.location.pathname).toBe('/settings')
+    expect(window.location.hash).toBe('')
   })
 
   it('returns to the calendar when the remembered page is foreign', async () => {

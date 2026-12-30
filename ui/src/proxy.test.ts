@@ -6,7 +6,7 @@ const config = readFileSync('nginx.conf', 'utf-8').replace(/#.*$/gm, '')
 
 it('forwards the exchange, the renewal, and the sign-out only, and refuses the rest under /api/auth/', () => {
   const locations = [...config.matchAll(/^ {4}location (.*?) \{/gm)].map(match => match[1])
-  expect(locations.filter(location => location.includes('auth'))).toEqual(['~ ^/api/auth/(token|refresh|logout)$', '/api/auth/'])
+  expect(locations.filter(location => location.includes('auth'))).toEqual(['~ ^/api/auth/(token|refresh|logout)$', '= /api/auth', '/api/auth/'])
   expect(config).toContain('location /api/auth/ { return 404; }')
 })
 

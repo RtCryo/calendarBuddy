@@ -2,7 +2,11 @@
  * The one owner of the user's token. The token, email, account id, and expiry live in memory only,
  * and nothing else calls `/api/auth/`.
  */
-import { CALLBACK_PATH, CLIENT_ID, prepareAuthorization, redirectUri, takePending } from './authorization'
+import { flushSync } from 'react-dom'
+import {
+  authOrigin, CALLBACK_PATH, CLIENT_ID, completedPath, forgetSignIn, prepareAuthorization, redirectUri,
+  rememberCompleted, takePending,
+} from './authorization'
 import { browser } from './browser'
 import { requestedPath, safeReturnPath } from './returnPath'
 
@@ -44,7 +48,8 @@ let tokens = 0
 let epoch = 0
 let renewal: Promise<Renewal> | null = null
 let signingOut: Promise<boolean> | null = null
-let refusedWhileSigningOut = false
+/** Set once another account appears; the page is loading again. */
+let reloading = false
 let timer: ReturnType<typeof setTimeout> | undefined
 let failures = 0
 let notBefore = 0
@@ -74,9 +79,12 @@ export function currentToken() {
   return token
 }
 
-/** The token for a request. An expired one is renewed first. */
+/**
+ * The token for a request. One with less than a minute left is renewed first; while authBuddy does
+ * not answer, the old one is used.
+ */
 export async function tokenForRequest() {
-  if (token && remaining() <= 0) await renew()
+  if (reloading || (token && (remaining() <= 0 || (remaining() < MARGIN && performance.now() >= notBefore)))) await renew()
   return currentToken()
 }
 
@@ -125,6 +133,7 @@ function schedule(delay: number) {
  */
 export function adoptSession(grant: Grant, sentAt = { monotonic: performance.now(), wall: Date.now() }) {
   if (accountId !== null && grant.accountId !== accountId) {
+    reloading = true
     discard()
     browser.reload()
     return false
@@ -152,21 +161,21 @@ function discard() {
 
 /** One renewal at a time; everyone who asks meanwhile gets its result. */
 export function renew(): Promise<Renewal> {
+  // Never settles: whoever waits sends nothing, with neither the old token nor the new one.
+  if (reloading) return new Promise<Renewal>(() => {})
   if (session.phase === 'leaving') return Promise.resolve('gone')
   if (renewal) return renewal
   const started = epoch
   const sentAt = { monotonic: performance.now(), wall: Date.now() }
-  const run: Promise<Renewal> = post('refresh').then(({ status, text }): Renewal => {
+  const run: Promise<Renewal> = post('refresh').then(({ status, text }): Renewal | Promise<Renewal> => {
     if (started !== epoch) return 'gone'
     renewal = null
     const grant = status === 200 ? grantFrom(text) : null
-    if (grant) return adoptSession(grant, sentAt) ? 'renewed' : 'gone'
+    if (grant) return adoptSession(grant, sentAt) ? 'renewed' : new Promise<Renewal>(() => {})
     if (status === 401) {
-      const returnPath = requestedPath(window.location)
-      discard()
-      // While signing out, the refusal is its own doing; signing out goes on by itself.
-      if (signingOut) refusedWhileSigningOut = true
-      else void startSignIn(returnPath)
+      // Signing out answers for itself; the refusal it causes must not start a new sign-in beside it.
+      if (signingOut) return 'gone'
+      void startSignIn(requestedPath(window.location))
       return 'refused'
     }
     const unavailable = status === 0 || status === 429 || status >= 500
@@ -200,29 +209,43 @@ export async function startSignIn(returnPath: string) {
 async function completeSignIn() {
   const answer = new URLSearchParams(window.location.hash.slice(1))
   window.history.replaceState(window.history.state, '', CALLBACK_PATH)
+  const state = answer.get('state')
   const pending = takePending()
+  const done = pending && state === pending.state ? null : completedPath(state)
+  if (done !== null) {
+    const returnPath = safeReturnPath(done)
+    window.history.replaceState(window.history.state, '', returnPath)
+    update({ returnPath })
+    return void renew()
+  }
   const returnPath = safeReturnPath(pending?.returnPath)
   update({ returnPath })
   const code = answer.get('code')
-  if (!pending || !code || answer.get('state') !== pending.state) return update({ phase: 'failed' })
+  if (!pending || !code || state !== pending.state) return update({ phase: 'failed' })
   const sentAt = { monotonic: performance.now(), wall: Date.now() }
   const { status, text } = await post('token',
     { clientId: CLIENT_ID, code, codeVerifier: pending.verifier, redirectUri: redirectUri() })
   const grant = status === 200 ? grantFrom(text) : null
-  if (grant) adoptSession(grant, sentAt)
   // A code is valid once, so an exchange is never repeated.
-  else update({ phase: 'failed' })
+  if (!grant) return update({ phase: 'failed' })
+  rememberCompleted(pending.state, returnPath)
+  adoptSession(grant, sentAt)
 }
 
 /** Ends the sign-in of this browser for all products. Returns false while the user is still signed in. */
 export function signOut(): Promise<boolean> {
-  signingOut ??= (async () => {
-    refusedWhileSigningOut = false
-    const { status } = await post('logout')
-    const signedOut = status === 204
-    if (signedOut || refusedWhileSigningOut) void startSignIn('/calendar')
-    return signedOut || refusedWhileSigningOut
-  })().finally(() => { signingOut = null })
+  signingOut ??= post('logout').then(({ status }) => {
+    if (status !== 204) return false
+    discard()
+    forgetSignIn()
+    try {
+      // The sign-in page of the auth host.
+      browser.replace(`${authOrigin()}/`)
+    } catch {
+      update({ phase: 'failed' })
+    }
+    return true
+  }).finally(() => { signingOut = null })
   return signingOut
 }
 
@@ -233,7 +256,8 @@ function onVisibilityChange() {
 
 /** A page about to be kept by the browser is hidden, so that it does not come back with its data on screen. */
 function onPageHide(event: PageTransitionEvent) {
-  if (event.persisted && session.phase === 'ready') update({ covered: true })
+  // Rendered before the browser puts the page away.
+  if (event.persisted && session.phase === 'ready') flushSync(() => update({ covered: true }))
 }
 
 function onPageShow(event: PageTransitionEvent) {
@@ -278,7 +302,7 @@ export function resetSession() {
   session = START
   token = accountId = null
   renewal = signingOut = null
-  refusedWhileSigningOut = started = false
+  reloading = started = false
   failures = notBefore = tokens = 0
   expiry = { monotonic: 0, wall: 0 }
   listeners.clear()

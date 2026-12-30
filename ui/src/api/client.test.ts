@@ -99,8 +99,13 @@ it('discards the session and leads to sign-in when the renewal is refused, retur
 it('loads the page again for another account and sends nothing with its token', async () => {
   fakeAuth(grant('other', 'account-2'))
   const { adapter, seen } = apiAccepting('other')
-  await expect(api.post('/appointments', { title: 'Mine' }, { adapter })).rejects.toThrow('Unauthorized')
-  await expect(api.get('/account', { adapter })).rejects.toThrow('Not signed in')
+  let settled = false
+  const done = () => { settled = true }
+  void api.post('/appointments', { title: 'Mine' }, { adapter }).then(done, done)
+  await vi.waitFor(() => expect(reload).toHaveBeenCalled())
+  void api.get('/account', { adapter }).then(done, done)
+  await new Promise(resolve => setTimeout(resolve, 20))
+  expect(settled).toBe(false)
   expect(reload).toHaveBeenCalledTimes(1)
   expect(seen.map(request => request.authorization)).toEqual(['Bearer first'])
   expect(currentToken()).toBeNull()
