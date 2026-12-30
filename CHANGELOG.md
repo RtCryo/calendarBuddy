@@ -1,5 +1,12 @@
 # Changelog
 
+## [3.0.1](https://github.com/RtCryo/calendarBuddy/compare/v3.0.0...v3.0.1) (2026-12-30)
+
+
+### Bug fixes
+
+* **ui:** find the API again after its container got another address ([#73](https://github.com/RtCryo/calendarBuddy/issues/73)) ([f73b2c9](https://github.com/RtCryo/calendarBuddy/commit/f73b2c956418610b81e2c53b22521aa008370c6f))
+
 ## [3.0.0](https://github.com/RtCryo/calendarBuddy/compare/v2.5.0...v3.0.0) (2026-12-30)
 
 
