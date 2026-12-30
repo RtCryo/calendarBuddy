@@ -10,7 +10,7 @@ No container publishes a host port. The UI is served by the central edge at `htt
 
 ## Sign-in and session
 
-calendarBuddy follows the root capability [`homebuddy-single-sign-on`](../../openspec/specs/homebuddy-single-sign-on/spec.md) as the client `calendarbuddy`; its behavior is the [`user-auth-ui`](../openspec/specs/user-auth-ui/spec.md) capability. It has no form for signing in and never sees a password. `ui/src/auth/session.ts` is the only owner of the token and the only caller of `/api/auth/`.
+calendarBuddy follows the root capability `homebuddy-single-sign-on` as the client `calendarbuddy`; its behavior is the [`user-auth-ui`](../openspec/specs/user-auth-ui/spec.md) capability. It has no form for signing in and never sees a password. `ui/src/auth/session.ts` is the only owner of the token and the only caller of `/api/auth/`.
 
 - **Start.** Every page load renews first. 401 sends the browser to `https://auth.<base>/api/auth/authorize` with state and a PKCE challenge (S256), where `<base>` is the page's own host without its first label. No answer, 429, or 5xx show "Sign-in is temporarily unavailable" and try again after 1, 2, 4, 8, 16, and then every 30 seconds; any other answer shows an error with a button.
 - **Callback.** `/auth/callback` removes the fragment from the address, compares the state, exchanges the code once, and opens the requested page in place of itself. A second answer to the same sign-in (the back button after creating an account) exchanges nothing.

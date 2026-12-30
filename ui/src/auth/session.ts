@@ -165,10 +165,10 @@ export function renew(): Promise<Renewal> {
   if (reloading) return new Promise<Renewal>(() => {})
   if (session.phase === 'leaving') return Promise.resolve('gone')
   if (renewal) return renewal
-  const started = epoch
+  const startedIn = epoch
   const sentAt = { monotonic: performance.now(), wall: Date.now() }
   const run: Promise<Renewal> = post('refresh').then(({ status, text }): Renewal | Promise<Renewal> => {
-    if (started !== epoch) return 'gone'
+    if (startedIn !== epoch) return 'gone'
     renewal = null
     const grant = status === 200 ? grantFrom(text) : null
     if (grant) return adoptSession(grant, sentAt) ? 'renewed' : new Promise<Renewal>(() => {})
