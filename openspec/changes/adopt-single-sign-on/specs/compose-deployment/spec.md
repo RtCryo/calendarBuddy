@@ -21,6 +21,10 @@ The UI and `calendar-api` SHALL join the external, internal-only network `calend
 - **WHEN** a client requests `/api/auth/login`, `/api/auth/register`, `/api/auth/authorize`, or a path that normalizes to one of them on this origin
 - **THEN** the response is 404 and the request does not reach authBuddy
 
+#### Scenario: Address disguised as a voice path
+- **WHEN** a client requests an address under `/voice/` that another server could read as a path under `/api/auth/`
+- **THEN** voiceBuddy receives it as a path under `/voice/`
+
 #### Scenario: Cookies and origin
 - **WHEN** a browser renews its token through this origin
 - **THEN** authBuddy receives the cookie, the `Origin` header, and the client's address, and a cookie it sets reaches the browser unchanged

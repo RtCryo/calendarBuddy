@@ -31,6 +31,8 @@ Afterwards it renews when less than one minute is left, when the page becomes vi
 
 The auth host is `auth.` plus the own host name without its first label; the address therefore needs no setting. State, verifier, and return path are stored in `sessionStorage` under `calendarbuddy.sign-in` and deleted when the callback page reads them. `/auth/callback` first removes the fragment from the address with `history.replaceState`, compares the state, exchanges the code, and opens the return path in place of itself. Every failure ends on this page with an explanation and "Try again"; nothing starts again by itself.
 
+The state that was used and its page are kept in `sessionStorage` under `calendarbuddy.signed-in`: the back button after creating an account leads through authBuddy to a second callback with the same state, which exchanges nothing and opens that page.
+
 An exchange that gets no answer is not repeated, because a code is valid once. "Try again" starts a new authorization, which needs no password while the user is signed in.
 
 ### 3. Another account
@@ -43,13 +45,13 @@ If a renewal returns another `accountId` than before, the page reloads before th
 
 ### 5. Signing out
 
-The button calls `POST /api/auth/logout`. After 204 the page discards the session and goes to authBuddy, whose sign-in page opens. Otherwise it stays and says that the user is still signed in, with "Try again".
+The button calls `POST /api/auth/logout`. After 204 the page discards the session and opens `https://auth.<base>/`, where authBuddy's sign-in page is. A renewal that is refused while the sign-out runs starts no sign-in of its own. Otherwise it stays and says that the user is still signed in, with "Try again".
 
 A browser may restore a left page from its back/forward cache with the data still in it. When `pageshow` reports such a page, the content is hidden until a renewal has succeeded.
 
 ### 6. The proxy lists the allowed paths
 
-One nginx location for exactly `/api/auth/token`, `/api/auth/refresh`, and `/api/auth/logout`, and one for the rest of `/api/auth/` with 404. nginx normalizes the path before it chooses a location, so `/api/auth/x/../login` is refused too. `Cookie`, `Origin`, and `Set-Cookie` pass by default; the test makes sure that this stays so.
+One nginx location for exactly `/api/auth/token`, `/api/auth/refresh`, and `/api/auth/logout`, and one for the rest of `/api/auth/` with 404. nginx normalizes the path before it chooses a location, so `/api/auth/x/../login` is refused too. `/api/auth` itself is refused as well. The `/voice/` location passes the normalized path, because voiceBuddy also forwards `/api/auth/` and may read an address differently than nginx does. `Cookie`, `Origin`, and `Set-Cookie` pass by default; the test makes sure that this stays so.
 
 ## Risks / Trade-offs
 

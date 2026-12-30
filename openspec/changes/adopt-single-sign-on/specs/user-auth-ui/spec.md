@@ -21,6 +21,10 @@ The UI SHALL obtain its token as the root capability `homebuddy-single-sign-on` 
 - **WHEN** a user presses back right after signing in
 - **THEN** the callback page does not appear and no code is used twice
 
+#### Scenario: Back button after creating an account
+- **WHEN** the way back through authBuddy's pages answers a sign-in that the tab has completed already
+- **THEN** nothing is exchanged and the page of that sign-in opens
+
 ### Requirement: The session is renewed without interrupting the user
 The UI SHALL keep the token only in memory and SHALL renew it as `homebuddy-single-sign-on` defines, before it expires, when the page becomes visible again, and once when an API answers 401, repeating that request once. Simultaneous requests SHALL share one renewal. While authBuddy cannot be reached, an open page SHALL stay with its input, and a page being opened SHALL say that signing in is temporarily unavailable and try again. When a renewal returns another account, the UI SHALL discard everything of the former account before it uses the new token. Tokens that earlier versions left in browser storage SHALL be deleted at the start.
 

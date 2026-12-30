@@ -7,6 +7,7 @@
 - [Calendar API source](../calendar-api/src/main/java/com/calendarbuddy/api/appointment/AppointmentController.java)
 - [Archived change: add-calendar-buddy](../openspec/changes/archive/2026-11-05-add-calendar-buddy/proposal.md)
 - [Archived change: adopt-calendar-central-stack](../openspec/changes/archive/2026-12-05-adopt-calendar-central-stack/proposal.md)
+- [Sign-in and session](ARCHITECTURE.md#sign-in-and-session) ([capability](../openspec/specs/user-auth-ui/spec.md), [change](../openspec/changes/archive/2026-12-30-adopt-single-sign-on/proposal.md), [session](../ui/src/auth/session.ts), [proxy](../ui/nginx.conf))
 - [Account settings](ARCHITECTURE.md#account-settings) and [weather](ARCHITECTURE.md#weather) ([settings page](../ui/src/pages/SettingsPage.tsx), [Open-Meteo module](../ui/src/weather/openMeteo.ts))
 - [Capability specs](../openspec/specs/)
 - [Delivery and releases](../openspec/specs/delivery/spec.md)
