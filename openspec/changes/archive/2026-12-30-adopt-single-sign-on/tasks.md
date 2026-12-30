@@ -37,4 +37,4 @@
 - [ ] 6.3 With the owner's consent, because it costs money, hold a voice conversation across a renewal. Verify that it continues and can still read the calendar.
 
   Open: needs the owner's consent and a real voice conversation. A stand-in widget received the renewed token in the browser.
-- [ ] 6.4 Archive the change, then open the pull request.
+- [x] 6.4 Archive the change, then open the pull request.

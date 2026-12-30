@@ -2,7 +2,7 @@
 
 ## Context
 
-The flow, cookies, and lifetimes are in the root [design](../../../../openspec/changes/add-single-sign-on/design.md); the endpoints and answers are in authBuddy's [design](../../../../authBuddy/openspec/changes/add-sign-in-service/design.md).
+The flow, cookies, and lifetimes are in the root [design](../../../../../openspec/changes/add-single-sign-on/design.md); the endpoints and answers are in authBuddy's [design](../../../../../authBuddy/openspec/changes/archive/2026-12-30-add-sign-in-service/design.md).
 
 Today `auth/storage.ts` keeps the token in `sessionStorage`, `api/client.ts` adds it to requests and calls `expireSession` on 401, and `VoiceAssistant` passes both functions to the voice widget. The widget asks for the token synchronously every second and ends the conversation when it gets `null`.
 
