@@ -16,4 +16,4 @@
 ## 3. Completion
 
 - [x] 3.1 Run `npm run lint`, `npm test`, and `npm run build` in `ui/` and `openspec validate publish-shared-ui-reference --strict`. Verify that all pass and that the diff contains no file under `ui/src/`.
-- [ ] 3.2 Archive the change, then open the pull request.
+- [x] 3.2 Archive the change, then open the pull request.
