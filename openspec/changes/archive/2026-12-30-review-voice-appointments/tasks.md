@@ -20,4 +20,4 @@
 
 - [x] 4.1 Run `./mvnw spotless:check verify` in `calendar-api/` (needs Docker; ask first) and `openspec validate review-voice-appointments --strict`. Verify that all pass.
 - [ ] 4.2 With the owner's consent, create an appointment by voice in the local stack with the released voiceBuddy. Verify that the window shows all details at 1440 and 375 px, and that the appointment appears in the open calendar only after the confirmation. (Postponed to the joint check of the whole stack after both releases; the declaration, the preview, and the creation are covered by `McpToolsTest`.)
-- [ ] 4.3 Archive the change, then open the pull request.
+- [x] 4.3 Archive the change, then open the pull request.
