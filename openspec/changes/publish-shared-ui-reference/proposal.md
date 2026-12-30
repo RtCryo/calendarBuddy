@@ -27,4 +27,4 @@ None.
 
 - `ui/DESIGN_SYSTEM.md`, `ui/AGENTS.md`, `ui/README.md`, `AGENTS.md`, `openspec/config.yaml`, and `docs/README.md`. No change to code, styles, API, or data.
 - **Order:** first of the per-service changes. finanzBuddy, voiceBuddy, and later authBuddy link to the result.
-- **Overlap:** [`color-appointments-by-member`](../color-appointments-by-member/proposal.md) and [`add-general-appointments`](../add-general-appointments/proposal.md) also edit `ui/DESIGN_SYSTEM.md`, but only its calendar sections, and modify other requirements. This change goes first if possible; otherwise it is rebased.
+- **Overlap:** `color-appointments-by-member` and `add-general-appointments` also edit `ui/DESIGN_SYSTEM.md`, but only its calendar sections, and modify other requirements. This change goes first if possible; otherwise it is rebased.

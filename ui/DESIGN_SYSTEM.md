@@ -1,6 +1,6 @@
 # homeBuddy UI design system
 
-This is the design-system reference for the user interfaces of all homeBuddy products, as the root [`homebuddy-ui-family`](../../openspec/specs/homebuddy-ui-family/spec.md) contract requires. calendarBuddy maintains it, and its running code implements it.
+This is the design-system reference for the user interfaces of all homeBuddy products. calendarBuddy maintains it, and its running code implements it. The contract is the root capability [`homebuddy-ui-family`](../../openspec/specs/homebuddy-ui-family/spec.md); the root change `adopt-calendar-ui-style` gives this document its role there, and until that change is archived the capability still names the previous reference.
 
 - [Part 1, Shared foundations](#part-1-shared-foundations), applies to every product. The other products link to it, choose their own values only where the token table allows it, and record every deviation with its reason in their own reference.
 - [Part 2, Calendar patterns](#part-2-calendar-patterns), applies to calendarBuddy only.
@@ -213,7 +213,7 @@ A page below a navigation entry keeps its parent marked.
 
 **Strip.** At 680 px or less the sidebar is a row at the top of the page that scrolls away with it: 10 by 12 px padding, a border below, and 8 px between its parts. It shows the brand at the left (name 17 px, 8 px beside the mark), then the links as icons of 44 by 44 px with 4 px gaps, and sign-out at the end. Caption, email, and collapse control are absent, and a stored collapsed state has no effect. Names and tooltips are the same as in the sidebar.
 
-**Strip with three or four destinations.** The brand is reduced to its 38 px mark; its name is hidden visually only. Links stay 44 px with 4 px gaps, and sign-out stays at the end. With four links this takes 310 px: 24 px padding, 38 px mark, 188 px links, 44 px sign-out, and two gaps of 8 px. It therefore fits from 320 px without scrolling. More than four destinations need a new pattern in this reference first. calendarBuddy has two destinations and shows its full brand.
+**Strip without room for the name.** With three or four destinations, or wherever the full brand does not fit from a width of 320 px, the brand is reduced to its 38 px mark; its name is hidden visually only. Links stay 44 px with 4 px gaps, and sign-out stays at the end. With four links this takes 310 px: 24 px padding, 38 px mark, 188 px links, 44 px sign-out, and two gaps of 8 px. It therefore fits from 320 px without scrolling. More than four destinations need a new pattern in this reference first. calendarBuddy has two destinations and shows its full brand, for which it needs about 335 px.
 
 **Unknown address.** Inside the shell, a surface with the title "Page not found", one sentence, and a primary link to the start page.
 
@@ -264,7 +264,7 @@ calendarBuddy shows no such states and has no implementation of the badge.
 `Dialog` (`src/components/Dialog.tsx`) is a card in the center of a backdrop of navy at 55 % (`rgb(30 42 74 / 55%)`). The card is up to 520 px wide (620 px for a large form), leaves at least 20 px at each side, is at most `min(90vh, 900px)` high and scrolls inside, and has 24 px padding, a radius of 18 px, and the shadow `0 20px 80px rgb(0 0 0 / 20%)`.
 
 - **Header:** the title and a quiet "Close" icon button at the right. A plain question has the title alone; its buttons close it.
-- **Actions:** in a row at the right end, 20 px below the content and 10 px apart, wrapping when needed: Cancel or the harmless choice first, the primary or danger button last.
+- **Actions:** in a row at the right end, 10 px apart, wrapping when needed. They stand 36 px below the last field of a form (its gap of 16 px and their own margin of 20 px) and 20 px below other content. Order: Cancel or the harmless choice first, the primary or danger button last.
 - **Roles:** `role="dialog"`, `aria-modal="true"`, and `aria-labelledby` with the title.
 - **Focus:** moves into the dialog when it opens, to the chosen control or the first field, otherwise to the card. Tab stays inside. On closing it returns to the control that opened the dialog, or to the page's or section's heading when that control is gone.
 - **Closing:** Escape, Close, or Cancel. A click on the backdrop does not close it, so input is not lost by accident.
@@ -303,7 +303,9 @@ calendarBuddy itself differs from the rules above in these places. Other product
 |---|---|---|
 | Error text of a field | Danger color, 12 px, weight 600 | Inside `.field` the rule for hints wins, so the text is muted with weight 400. Below a group of choices it is red. The danger border and the text itself still show the error |
 | Brand mark in the authentication layout | The product's SVG glyph | The character `▣` |
+| Strip below about 335 px | No sideways scrolling from 320 px | The full brand stays, so the strip is up to about 15 px too wide |
 | View switch of the calendar | Targets of at least 44 by 44 px | Parts of 52 by 42 px in a frame 44 px high |
+| Dense calendar entries | Targets of at least 44 by 44 px | The date in the agenda is at least 36 px high, an all-day appointment in the week 32 px, and "+N more" in the month 24 px; a timed appointment in the week is as high as its duration |
 
 ## Checklist for a change
 
