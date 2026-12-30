@@ -2,7 +2,7 @@
 
 ## Why
 
-The root change [`adopt-calendar-ui-style`](../../../../openspec/changes/adopt-calendar-ui-style/proposal.md) makes calendarBuddy the reference for everything the homeBuddy UIs share. `ui/DESIGN_SYSTEM.md` cannot serve as one yet: it lists only what differs from finanzBuddy and sends the reader there for everything else.
+The root change [`adopt-calendar-ui-style`](../../../../../openspec/changes/adopt-calendar-ui-style/proposal.md) makes calendarBuddy the reference for everything the homeBuddy UIs share. `ui/DESIGN_SYSTEM.md` cannot serve as one yet: it lists only what differs from finanzBuddy and sends the reader there for everything else.
 
 ## What Changes
 

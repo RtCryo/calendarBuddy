@@ -2,7 +2,7 @@
 
 ## Context
 
-See [proposal.md](proposal.md) for the motivation and the root [design](../../../../openspec/changes/adopt-calendar-ui-style/design.md) for the ownership of patterns. The values already exist: tokens and shared classes are in `ui/src/index.css`, and components in `ui/src/components/`. Only their description is missing.
+See [proposal.md](proposal.md) for the motivation and the root [design](../../../../../openspec/changes/adopt-calendar-ui-style/design.md) for the ownership of patterns. The values already exist: tokens and shared classes are in `ui/src/index.css`, and components in `ui/src/components/`. Only their description is missing.
 
 ## Goals / Non-Goals
 
@@ -28,7 +28,7 @@ calendarBuddy has two and needs no change. For more than two, the reference redu
 
 ### 4. Known differences are recorded, not hidden
 
-Fields on the sign-in pages are 50 px high (`--control-height-auth`), others 46 px. The document says so and that the authentication layout is used only until authBuddy serves these pages (`add-single-sign-on`).
+All fields are 46 px high, also on the sign-in pages: `--control-height-auth` (50 px) is declared, but no rule uses it. The document says so, lists the places where calendarBuddy does not follow its own rules, and says that the authentication layout is used only until authBuddy serves these pages (`add-single-sign-on`).
 
 ## Risks / Trade-offs
 

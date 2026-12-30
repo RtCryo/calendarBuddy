@@ -82,7 +82,7 @@ All of these are shared values.
 Tokens keep a value in one place, but `src/index.css` does not read all of them yet; many of its rules repeat the value. The sizes in the sections below are the ones that apply. Three groups of tokens differ from what applies:
 
 - `--line-height-heading` is not used: headings have a line height of 1.5.
-- `--control-height-auth` is not used: fields and buttons of the authentication layout are 46 px high like all others.
+- `--control-height-auth` is not used: fields and buttons of the authentication layout are 46 px high like all others, in every product.
 - `--layout-gutter-wide` and `--layout-gutter-narrow` are not used: the gutters are those under [Spacing and layout](#spacing-and-layout).
 
 `--control-height-compact`, `--shadow-overlay`, `--motion-standard`, `--color-border-subtle`, and the border and surface variants of the semantic colors have no use in calendarBuddy and are kept for the other products.

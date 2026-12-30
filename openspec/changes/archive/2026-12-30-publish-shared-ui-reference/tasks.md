@@ -4,7 +4,7 @@
 
 - [x] 1.1 Create the branch `publish-shared-ui-reference` from the updated `main`. Verify that the requirements modified here still match `openspec/specs/` apart from this change's edits.
 - [x] 1.2 Write the shared foundations by design decisions 1 and 2: principles, token table with ownership, typography, spacing and sizes, focus, motion, breakpoints, and accessibility. Verify with a script or by hand that every token and value equals `ui/src/index.css`, and that every contrast in the table is computed from these values.
-- [ ] 1.3 Describe the shared patterns with anatomy, sizes, states, and narrow behavior: shell with collapsing and strip (design decision 3), page heading, authentication layout, buttons, icon buttons, stepping control, fields, selects, checkboxes, notices, status badges, surfaces, dialogs, and empty, loading, and error states. Verify each against its component or class, and against every requirement of the root `homebuddy-ui-family` delta.
+- [x] 1.3 Describe the shared patterns with anatomy, sizes, states, and narrow behavior: shell with collapsing and strip (design decision 3), page heading, authentication layout, buttons, icon buttons, stepping control, fields, selects, checkboxes, notices, status badges, surfaces, dialogs, and empty, loading, and error states. Verify each against its component or class, and against every requirement of the root `homebuddy-ui-family` delta.
 - [x] 1.4 Move the calendar-only sections into their own part without changing their content. Verify by diff that no rule was lost.
 - [x] 1.5 Link to finanzBuddy for data tables, numbered pagination, side panels, and the drop zone, and remove the table of differences. Verify that a search for "finanzBuddy" in the document finds only these links.
 
