@@ -1,5 +1,12 @@
 # Changelog
 
+## [2.5.0](https://github.com/RtCryo/calendarBuddy/compare/v2.4.0...v2.5.0) (2026-12-30)
+
+
+### Features
+
+* review new voice appointments before they are stored ([#69](https://github.com/RtCryo/calendarBuddy/issues/69)) ([c6867d9](https://github.com/RtCryo/calendarBuddy/commit/c6867d9ed869cacf689fe623deea1c941b4aa592))
+
 ## [2.4.0](https://github.com/RtCryo/calendarBuddy/compare/v2.3.0...v2.4.0) (2026-12-30)
 
 
