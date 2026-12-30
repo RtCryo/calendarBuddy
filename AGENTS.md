@@ -6,4 +6,4 @@ Read `docs/ARCHITECTURE.md`, the relevant OpenSpec capability, and the root home
 
 Keep `docs/ARCHITECTURE.md` aligned with code and Compose configuration. Keep `docs/README.md` linked to current capabilities, implementation entry points, and archived changes. Validate changes with `openspec validate <name> --strict`. Format `calendar-api` Java sources with `./mvnw spotless:apply`; CI runs `spotless:check`.
 
-The UI follows `ui/DESIGN_SYSTEM.md` and `ui/AGENTS.md`. Use the same token names and component anatomy as finanzBuddy, with the calendarBuddy palette and calendar patterns documented there.
+The UI follows `ui/DESIGN_SYSTEM.md` and `ui/AGENTS.md`. That document is the shared design-system reference of all homeBuddy products: change a shared value or pattern together with the code, and announce it to the other products.
