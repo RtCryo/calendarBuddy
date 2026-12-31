@@ -1,5 +1,12 @@
 # Changelog
 
+## [3.0.2](https://github.com/RtCryo/calendarBuddy/compare/v3.0.1...v3.0.2) (2026-12-31)
+
+
+### Bug fixes
+
+* **deps:** update dependency org.springframework.boot:spring-boot-starter-parent to v4.2.1 ([#62](https://github.com/RtCryo/calendarBuddy/issues/62)) ([07e0d87](https://github.com/RtCryo/calendarBuddy/commit/07e0d87467a83eca8b4676559143fc5b952e8599))
+
 ## [3.0.1](https://github.com/RtCryo/calendarBuddy/compare/v3.0.0...v3.0.1) (2026-12-30)
 
 
