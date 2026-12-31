@@ -6,7 +6,7 @@ Defines the authenticated calendarBuddy workspace shell and its navigation.
 ## Requirements
 
 ### Requirement: The workspace shell identifies calendarBuddy and its destinations
-The authenticated workspace SHALL use the shared application-shell anatomy with the calendarBuddy brand mark and name, navigation links to Calendar and Settings, and, in the sidebar, the signed-in email and sign-out as an icon with a tooltip and an accessible name. It SHALL NOT show a breadcrumb or a separate top bar. The workspace root SHALL open the Calendar. `/family` SHALL lead to the settings. Unknown authenticated routes SHALL show a not-found state with a link to the Calendar.
+The authenticated workspace SHALL use the shell defined by the root capability `homebuddy-ui-family`, for which calendarBuddy's design-system reference is the model, with the calendarBuddy brand mark and name, navigation links to Calendar and Settings, and, in the sidebar, the signed-in email and sign-out as an icon with a tooltip and an accessible name. It SHALL NOT show a breadcrumb or a separate top bar. The workspace root SHALL open the Calendar. `/family` SHALL lead to the settings. Unknown authenticated routes SHALL show a not-found state with a link to the Calendar.
 
 #### Scenario: View workspace navigation
 - **WHEN** an authenticated user views the workspace shell

@@ -193,6 +193,25 @@ public class AppointmentService {
                         seriesId));
     }
 
+    /**
+     * The appointment as {@link #create} would store it, or the error with which it would fail.
+     * Nothing is stored, so the id and the version are 0.
+     */
+    @Transactional(readOnly = true)
+    public AppointmentResponse check(UUID accountId, ZoneId zone, AppointmentRequest request) {
+        AppointmentRecord row = validated(accountId, zone, 0, request, null, null);
+        return response(
+                new Candidate(
+                        row,
+                        localStart(row, zone),
+                        row.startAt(),
+                        row.endAt(),
+                        row.startDate(),
+                        row.endDate(),
+                        row.version()),
+                sorted(request.participantIds()));
+    }
+
     @Transactional
     public AppointmentResponse create(UUID accountId, ZoneId zone, AppointmentRequest request) {
         AppointmentRecord input = validated(accountId, zone, 0, request, null, null);
@@ -338,8 +357,10 @@ public class AppointmentService {
             bad("location: at most 200 characters");
         if (request.notes() != null && request.notes().length() > 2000)
             bad("notes: at most 2000 characters");
-        if (request.participantIds() == null || request.participantIds().isEmpty())
-            bad("participantIds: at least one required");
+        // Empty means general. A missing list is an error, so an update that forgets it cannot
+        // remove everybody.
+        if (request.participantIds() == null)
+            bad("participantIds: required; send an empty list for a general appointment");
         for (Long memberId : request.participantIds()) {
             if (memberId == null || !members.existsByIdAndAccountId(memberId, accountId))
                 notFound();

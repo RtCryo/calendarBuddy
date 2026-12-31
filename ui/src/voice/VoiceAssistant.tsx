@@ -1,7 +1,6 @@
 import { useEffect, useRef } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
-import { expireSession } from '../api/client'
-import { getToken } from '../auth/storage'
+import { currentToken, renew } from '../auth/session'
 import { announceDataChanged } from './changes'
 
 /** voiceBuddy's widget, served on this origin through the `/voice/` proxy. */
@@ -70,7 +69,7 @@ export function VoiceAssistant() {
       element.register({
         contract: 1,
         product: 'calendarbuddy',
-        getToken,
+        getToken: currentToken,
         getView: () => {
           const { pathname, search } = current.current.location
           return { page: pathname.slice(1), ...Object.fromEntries(new URLSearchParams(search)) }
@@ -90,7 +89,8 @@ export function VoiceAssistant() {
           run: showCalendar,
         }],
         onChanged: products => { if (products.includes('calendarbuddy')) announceDataChanged() },
-        onUnauthorized: expireSession,
+        // Signing in again follows only when authBuddy refuses the renewal.
+        onUnauthorized: () => void renew(),
       })
       host.current.append(element)
     })

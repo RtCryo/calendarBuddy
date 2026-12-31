@@ -13,11 +13,6 @@ export default defineConfig(({ mode }) => {
           target: env.VITE_VOICE_PROXY_TARGET || 'http://localhost:8080',
           changeOrigin: true,
         },
-        '/api/auth': {
-          target: env.VITE_AUTH_PROXY_TARGET || 'http://localhost:8090',
-          changeOrigin: true,
-          rewrite: (path) => path.replace(/^\/api/, '') || '/',
-        },
         '/api': {
           target: env.VITE_API_PROXY_TARGET || 'http://localhost:8081',
           changeOrigin: true,

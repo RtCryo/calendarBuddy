@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
-import { calendarApi, DEFAULT_DAY_PANEL_SECONDS, familyApi, type Appointment, type Member } from '../api/calendar'
+import { calendarApi, DEFAULT_DAY_PANEL_SECONDS, familyApi, GRAPHITE, type Appointment, type Member } from '../api/calendar'
 import { useAccount } from '../account/context'
 import { Dialog } from '../components/Dialog'
 import { IconButton } from '../components/IconButton'
@@ -119,6 +119,7 @@ export function CalendarPage() {
   const loading = !error && !(loaded && loaded.view === view && loaded.from === from && loaded.to === to
     && loaded.member === memberId && loaded.extra === extra)
   const members = loaded?.members ?? []
+  const generalColor = account?.generalColor ?? GRAPHITE
   const events = loaded?.events ?? []
   const dayLoaded = !!loaded && loaded.member === memberId && ((day >= loaded.from && day < loaded.to) || loaded.extra === day)
   const empty = !loading && !error && !events.some(event => {
@@ -187,7 +188,7 @@ export function CalendarPage() {
   const openNew = () => {
     const on = closed ? today : day
     const hour = on === today ? Math.min(23, Number(now.slice(11, 13)) + 1) : 9
-    openFlow({ kind: 'new', day: on, hour, participantIds: memberId ? [memberId] : members.length === 1 ? [members[0].id] : [] }, on)
+    openFlow({ kind: 'new', day: on, hour, participantIds: memberId ? [memberId] : [] }, on)
   }
   const closeFlow = () => {
     returnTo.current = flow?.target.kind === 'event' ? eventKey(flow.target.event) : ''
@@ -212,7 +213,7 @@ export function CalendarPage() {
   const gridView = loaded?.view ?? view
   const gridShown = loaded ? add(loaded.from, loaded.view === 'month' ? 14 : 0) : shown
   const gridDays = loaded ? Array.from({ length: gridView === 'week' ? 7 : 30 }, (_, index) => add(loaded.from, index)) : []
-  const common: ViewProps = { members, events, today, now, selected: closed ? null : day, onSelect: chooseDay, onOpen: openEvent }
+  const common: ViewProps = { members, generalColor, events, today, now, selected: closed ? null : day, onSelect: chooseDay, onOpen: openEvent }
   const inPanel = flow?.container === 'panel'
 
   /** An unused day or appointment gives way to the time, without a history step. */
@@ -243,7 +244,7 @@ export function CalendarPage() {
       </Stepper>
       <div className="view-switch" role="group" aria-label="View">{views.map(({ value, label, Icon }) =>
         <IconButton key={value} label={label} icon={<Icon />} aria-pressed={view === value} onClick={() => chooseView(value)} />)}</div>
-      <IconButton label="New appointment" icon={<PlusIcon />} className="primary add-button" disabled={members.length === 0} onClick={openNew} />
+      <IconButton label="New appointment" icon={<PlusIcon />} className="primary add-button" disabled={!loaded} onClick={openNew} />
     </header>
 
     <div className="member-filter" role="group" aria-label="Show">
@@ -256,9 +257,9 @@ export function CalendarPage() {
     {error && <div role="alert" className="notice notice-error">{error}
       <button type="button" className="button button-secondary" onClick={() => setAttempt(value => value + 1)}>Retry</button></div>}
     {!loading && !error && members.length === 0 && <div className="notice notice-info" role="status">
-      Add a family member before planning appointments. <Link to="/settings">Go to Settings</Link></div>}
+      Add family members to assign appointments to them. <Link to="/settings">Go to Settings</Link></div>}
     {/* Lies in the gap above the calendar: coming and going, it moves nothing. */}
-    <p className="period-status" role="status">{loading ? 'Loading appointments…' : empty && members.length > 0 ? 'No appointments in this period.' : ''}</p>
+    <p className="period-status" role="status">{loading ? 'Loading appointments…' : empty ? 'No appointments in this period.' : ''}</p>
 
     <div className={`calendar-layout view-${gridView}`}>
       <div className="calendar-main">
@@ -272,7 +273,7 @@ export function CalendarPage() {
       {(inPanel || !omitted) && <aside ref={panel} className="day-panel surface" aria-label="Selected day">
         {inPanel ? flowView
           : closed ? <ClosedDay now={now} />
-            : <DayPanel day={day} today={today} now={now} members={members} events={events} ready={dayLoaded && !error}
+            : <DayPanel day={day} today={today} now={now} members={members} generalColor={generalColor} events={events} ready={dayLoaded && !error}
                 onStep={chooseDay} onClose={closeDay} onOpen={event => openEvent(event, day)} />}
       </aside>}
     </div>

@@ -5,9 +5,9 @@ import { MemoryRouter } from 'react-router-dom'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { accountApi, calendarApi, familyApi, type Account } from '../api/calendar'
 import { AccountContext } from '../account/context'
-import { setSession } from '../auth/storage'
+import { resetSession } from '../auth/session'
 import { CalendarPage } from '../pages/CalendarPage'
-import { resetViewport, setViewport } from '../test-utils'
+import { resetViewport, setViewport, signIn } from '../test-utils'
 import { resetWeatherCache } from './openMeteo'
 
 const berlin = { name: 'Berlin, Germany', latitude: 52.52, longitude: 13.41 }
@@ -24,13 +24,13 @@ beforeEach(() => {
   vi.useFakeTimers({ shouldAdvanceTime: true })
   vi.setSystemTime(new Date('2026-10-14T11:10:00Z'))
   setViewport(1440)
-  setSession('secret-token', 'family@example.com')
+  signIn('secret-token', 'family@example.com', 86_400) // No renewal among the weather requests.
   request = vi.fn(() => answer(forecast))
   vi.stubGlobal('fetch', request)
   vi.spyOn(familyApi, 'list').mockResolvedValue([{ id: 1, name: 'Anna', color: 'coral' }])
   vi.spyOn(calendarApi, 'range').mockResolvedValue([])
 })
-afterEach(() => { cleanup(); vi.restoreAllMocks(); vi.unstubAllGlobals(); vi.useRealTimers(); resetViewport(); resetWeatherCache(); sessionStorage.clear() })
+afterEach(() => { cleanup(); vi.restoreAllMocks(); vi.unstubAllGlobals(); vi.useRealTimers(); resetViewport(); resetWeatherCache(); resetSession() })
 
 function WithAccount({ initial, children }: { initial: Account; children: ReactNode }) {
   const [current, setAccount] = useState(initial)
