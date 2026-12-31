@@ -1,5 +1,12 @@
 # Changelog
 
+## [3.2.0](https://github.com/RtCryo/calendarBuddy/compare/v3.1.1...v3.2.0) (2026-12-31)
+
+
+### Features
+
+* **ui:** fit the calendar to a tablet ([#80](https://github.com/RtCryo/calendarBuddy/issues/80)) ([4296df2](https://github.com/RtCryo/calendarBuddy/commit/4296df2b57513e08145d2aacf19f84726e69015c))
+
 ## [3.1.1](https://github.com/RtCryo/calendarBuddy/compare/v3.1.0...v3.1.1) (2026-12-31)
 
 
