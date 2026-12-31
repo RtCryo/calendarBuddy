@@ -1,5 +1,12 @@
 # Changelog
 
+## [3.1.1](https://github.com/RtCryo/calendarBuddy/compare/v3.1.0...v3.1.1) (2026-12-31)
+
+
+### Bug fixes
+
+* **ui:** serve the released page at the next load ([#78](https://github.com/RtCryo/calendarBuddy/issues/78)) ([464285e](https://github.com/RtCryo/calendarBuddy/commit/464285eedaa1bda153e068b93d8acbb0b91bf674))
+
 ## [3.1.0](https://github.com/RtCryo/calendarBuddy/compare/v3.0.2...v3.1.0) (2026-12-31)
 
 
