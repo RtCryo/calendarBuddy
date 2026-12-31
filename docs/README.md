@@ -9,6 +9,7 @@
 - [Archived change: adopt-calendar-central-stack](../openspec/changes/archive/2026-12-05-adopt-calendar-central-stack/proposal.md)
 - [Sign-in and session](ARCHITECTURE.md#sign-in-and-session) ([capability](../openspec/specs/user-auth-ui/spec.md), [change](../openspec/changes/archive/2026-12-30-adopt-single-sign-on/proposal.md), [session](../ui/src/auth/session.ts), [proxy](../ui/nginx.conf))
 - [Account settings](ARCHITECTURE.md#account-settings) and [weather](ARCHITECTURE.md#weather) ([settings page](../ui/src/pages/SettingsPage.tsx), [Open-Meteo module](../ui/src/weather/openMeteo.ts))
+- [Open pages keep themselves current](ARCHITECTURE.md#open-pages) ([change](../openspec/changes/refresh-open-calendar/proposal.md), [hook](../ui/src/components/useRefreshWhileVisible.ts))
 - [Capability specs](../openspec/specs/)
 - [Delivery and releases](../openspec/specs/delivery/spec.md)
 - [Voice control](ARCHITECTURE.md#voice-control) ([change](../openspec/changes/archive/2026-12-28-add-calendar-voice-control/proposal.md), [review of new appointments](../openspec/changes/archive/2026-12-30-review-voice-appointments/proposal.md), [tools](../calendar-api/src/main/java/com/calendarbuddy/api/mcp/CalendarTools.java), [widget](../ui/src/voice/VoiceAssistant.tsx), [shared series cases](../shared/series-cases.json))

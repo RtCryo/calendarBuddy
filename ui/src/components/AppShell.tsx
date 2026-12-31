@@ -6,6 +6,7 @@ import { SignOutButton } from '../auth/SignOutButton'
 import { VoiceAssistant } from '../voice/VoiceAssistant'
 import { IconButton } from './IconButton'
 import { CalendarIcon, HomeIcon, SettingsIcon, SidebarIcon } from './Icons'
+import { useRefreshWhileVisible } from './useRefreshWhileVisible'
 
 const COLLAPSED_KEY = 'calendarbuddy.sidebar-collapsed'
 
@@ -24,6 +25,7 @@ const destinations = [
 
 export function AppShell() {
   const { email } = useSession()
+  useRefreshWhileVisible()
   const [collapsed, setCollapsed] = useState(readCollapsed)
   const toggle = () => { storeCollapsed(!collapsed); setCollapsed(!collapsed) }
   return <div className={`app-shell${collapsed ? ' collapsed' : ''}`}>
