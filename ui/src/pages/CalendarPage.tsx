@@ -1,13 +1,15 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
-import { Link, useSearchParams } from 'react-router-dom'
+import { Link, useLocation, useNavigate, useNavigationType, useSearchParams } from 'react-router-dom'
 import { calendarApi, DEFAULT_DAY_PANEL_SECONDS, familyApi, GRAPHITE, type Appointment, type Member } from '../api/calendar'
 import { useAccount } from '../account/context'
 import { Dialog } from '../components/Dialog'
 import { IconButton } from '../components/IconButton'
+import { layerOf, type Layer } from '../components/layers'
 import { Stepper } from '../components/Stepper'
 import { AgendaIcon, MonthIcon, PlusIcon, UsersIcon, WeekIcon } from '../components/Icons'
 import { AgendaView } from '../calendar/AgendaView'
 import { AppointmentFlow, type FlowTarget } from '../calendar/AppointmentFlow'
+import { CalendarBar, type View } from '../calendar/CalendarBar'
 import { eventKey } from '../calendar/appearance'
 import { add, display, headingMonth, monday, parse, spanOf, stepMonth, toLocal } from '../calendar/dates'
 import { dayColorStyle } from '../calendar/dayColors'
@@ -16,14 +18,16 @@ import { MemberBadge } from '../calendar/MemberMarkers'
 import { useIdle } from '../calendar/useIdle'
 import { monthWeeks } from '../calendar/layout'
 import { MonthView } from '../calendar/MonthView'
-import { NARROW, useMediaQuery, WIDE } from '../calendar/useMediaQuery'
+import { NARROW, PHONE, useMediaQuery, WIDE } from '../calendar/useMediaQuery'
 import { useNow } from '../calendar/useNow'
 import type { ViewProps } from '../calendar/viewProps'
 import { WeekView } from '../calendar/WeekView'
 import { useDataChanged } from '../voice/changes'
 import { ClosedDay } from '../weather/ClosedDay'
+import { IdleScreen } from '../weather/IdleScreen'
+import { NowButton } from '../weather/NowButton'
+import { useForecast } from '../weather/useForecast'
 
-type View = 'month' | 'week' | 'agenda'
 const views = [
   { value: 'month', label: 'Month', Icon: MonthIcon },
   { value: 'week', label: 'Week', Icon: WeekIcon },
@@ -59,6 +63,11 @@ export function CalendarPage() {
   const { account, reload } = useAccount()
   const wide = useMediaQuery(WIDE)
   const narrow = useMediaQuery(NARROW)
+  const phone = useMediaQuery(PHONE)
+  const small = !wide
+  const location = useLocation()
+  const navigate = useNavigate()
+  const navigationType = useNavigationType()
   const now = toLocal(useNow().toISOString())
   const today = now.slice(0, 10)
 
@@ -87,6 +96,13 @@ export function CalendarPage() {
   const returnTo = useRef<string | null>(null)
   const panel = useRef<HTMLElement>(null)
   const focusTime = useRef(false)
+  /** Time and weather over the whole window of smaller screens; the page starts with the calendar. */
+  const [idle, setIdle] = useState(false)
+  const weather = useForecast(now, small)
+  /** Going back in the history by the page itself, and what follows once it has arrived. */
+  const ownBack = useRef(false)
+  const afterBack = useRef<((search: string) => void) | null>(null)
+  const lastEntry = useRef<{ key: string; layer: Layer | null }>({ key: location.key, layer: layerOf(location.state) })
 
   const inputs = [view, from, to, memberId, extra].join()
   /** What the page shows now, for answers that arrive after it moved on. */
@@ -160,20 +176,40 @@ export function CalendarPage() {
     set(copy, 'at', period !== selected && period)
   }
 
-  /** Asks before unsaved input in the day panel would be lost. */
+  /** The day is shown in the panel or, in smaller windows, in the sheet. */
+  const dayShown = !omitted && !closed
+  const goBack = (entries: number, then?: (search: string) => void) => {
+    ownBack.current = true
+    afterBack.current = then ?? null
+    void navigate(-entries)
+  }
+  const closedSearch = (search: string) => {
+    const copy = new URLSearchParams(search)
+    copy.delete('day')
+    setParams(copy, { replace: true })
+  }
+
+  /** Asks before unsaved input in the day panel or the sheet would be lost. */
   const guard = (action: () => void) => {
     if (flow?.container === 'panel' && dirty.current) setDiscard({ action })
     else action()
   }
   const closePanelFlow = () => { if (flow?.container === 'panel') setFlow(null) }
 
+  /** The period after `target` is selected: the shown one while it holds the day. */
+  const periodFor = (target: string, current: string, currentView: View) => {
+    const [first, end] = range(currentView, current)
+    const sameCenter = currentView === 'month' ? monday(current) === monday(target) : currentView === 'week'
+    return target >= first && target < end && !sameCenter ? current : target
+  }
   const select = (target: string) => {
-    const visible = target >= from && target < to
-    const sameCenter = view === 'month' ? monday(shown) === monday(target) : view === 'week'
-    update(copy => {
-      place(copy, target, visible && !sameCenter ? shown : target)
-      copy.set('day', 'open')
-    })
+    const copy = new URLSearchParams(params)
+    place(copy, target, periodFor(target, shown, view))
+    copy.set('day', 'open')
+    if (!small || omitted) setParams(copy)
+    // Another day in the open sheet is no step of its own.
+    else if (params.get('day') === 'open') setParams(copy, { replace: true, state: location.state })
+    else setParams(copy, { state: { layer: 'day', depth: 1 } satisfies Layer })
   }
   const chooseDay = (target: string) => guard(() => { closePanelFlow(); select(target) })
   const step = (direction: number) => {
@@ -183,7 +219,8 @@ export function CalendarPage() {
   const moveWeek = (weeks: number) => update(copy => place(copy, day, add(shown, weeks * 7)))
   const goToday = () => update(copy => {
     place(copy, today, today)
-    copy.set('day', 'open')
+    // Smaller windows only show the current week; the sheet would cover it.
+    if (!small) copy.set('day', 'open')
   })
   const chooseView = (next: View) => update(copy => {
     set(copy, 'view', next)
@@ -196,11 +233,29 @@ export function CalendarPage() {
     update(copy => copy.delete('day'))
     ;(document.querySelector<HTMLElement>(`.calendar-main [data-day="${day}"]`) ?? document.querySelector<HTMLElement>('[data-focus-fallback]'))?.focus()
   }
+  /** Closes the sheet with the day and an appointment, so that Back does not open them again. */
+  const closeSheet = () => {
+    returnTo.current = null
+    dirty.current = false
+    setFlow(null)
+    const entry = layerOf(location.state)
+    if (entry && entry.layer !== 'menu') goBack(entry.depth, entry.dayBelow ? closedSearch : undefined)
+    else if (params.get('day') === 'open') closedSearch(location.search)
+  }
 
   const openFlow = (target: FlowTarget, on: string) => guard(() => {
     dirty.current = false
-    select(on)
-    setFlow({ id: ++flowCount.current, target, container: wide ? 'panel' : 'dialog' })
+    const next = { id: ++flowCount.current, target }
+    if (!small) {
+      select(on)
+      setFlow({ ...next, container: 'panel' })
+      return
+    }
+    const entry = layerOf(location.state)
+    void navigate({ search: location.search }, { state: { layer: 'flow', depth: entry?.layer === 'day' ? 2 : 1,
+      dayBelow: dayShown && entry?.layer !== 'day' } satisfies Layer })
+    // With a way back to the day, or with a close button where no day is open.
+    setFlow({ ...next, container: dayShown ? 'panel' : 'dialog' })
   })
   const openEvent = (event: Appointment, on: string) => openFlow({ kind: 'event', event }, on)
   const openNew = () => {
@@ -208,15 +263,74 @@ export function CalendarPage() {
     const hour = on === today ? Math.min(23, Number(now.slice(11, 13)) + 1) : 9
     openFlow({ kind: 'new', day: on, hour, participantIds: memberId ? [memberId] : [] }, on)
   }
-  const closeFlow = () => {
+  const dropFlow = () => {
     returnTo.current = flow?.target.kind === 'event' ? eventKey(flow.target.event) : ''
     dirty.current = false
     setFlow(null)
   }
-  const saved = (savedDay: string) => {
-    closeFlow()
-    select(savedDay)
+  const closeFlow = () => {
+    dropFlow()
+    if (small && layerOf(location.state)?.layer === 'flow') goBack(1)
   }
+  /** Opens the saved day in the sheet; a day outside the shown period moves the calendar below first. */
+  const openSaved = (savedDay: string) => (search: string) => {
+    const copy = new URLSearchParams(search)
+    const current = validDay(copy.get('at')) ?? validDay(copy.get('date')) ?? today
+    const period = periodFor(savedDay, current, view)
+    const alreadyOpen = copy.get('day') === 'open'
+    if (!omitted && !alreadyOpen) {
+      const [first, end] = range(view, current)
+      if (savedDay < first || savedDay >= end) {
+        place(copy, savedDay, savedDay)
+        setParams(copy, { replace: true })
+      }
+    }
+    place(copy, savedDay, period)
+    copy.set('day', 'open')
+    setParams(copy, omitted || alreadyOpen ? { replace: true } : { state: { layer: 'day', depth: 1 } satisfies Layer })
+  }
+  const saved = (savedDay: string) => {
+    dropFlow()
+    if (!small) { select(savedDay); return }
+    const entry = layerOf(location.state)
+    if (entry && entry.layer !== 'menu') goBack(entry.depth, openSaved(savedDay))
+    else openSaved(savedDay)(location.search)
+  }
+
+  useEffect(() => {
+    const previous = lastEntry.current
+    if (previous.key === location.key) return
+    const entry = layerOf(location.state)
+    lastEntry.current = { key: location.key, layer: entry }
+    if (navigationType === 'REPLACE') return
+    if (navigationType === 'PUSH') {
+      // A day shown from outside, as by the voice assistant, takes the place of the calendar.
+      if (!entry) setIdle(false)
+      // Shown over an open day, it belongs to that sheet: closing goes back behind both.
+      if (!entry && previous.layer?.layer === 'day' && params.get('day') === 'open') {
+        setParams(params, { replace: true, state: { layer: 'day', depth: previous.layer.depth + 1 } satisfies Layer })
+      }
+      return
+    }
+    if (ownBack.current) {
+      ownBack.current = false
+      const then = afterBack.current
+      afterBack.current = null
+      then?.(location.search)
+      return
+    }
+    // The system's or browser's Back.
+    setIdle(false)
+    if (!flow || previous.layer?.layer !== 'flow' || entry?.layer === 'flow') return
+    if (dirty.current) {
+      void navigate({ search: location.search }, { state: previous.layer })
+      setDiscard({ action: () => { dropFlow(); goBack(1) } })
+    } else {
+      setDiscard(null)
+      dropFlow()
+    }
+    // Only a change of the history entry is looked at.
+  }, [location.key]) // eslint-disable-line react-hooks/exhaustive-deps
 
   // After a step of the panel closes, focus returns to the appointment, or to the day's heading.
   useEffect(() => {
@@ -232,31 +346,92 @@ export function CalendarPage() {
   const gridShown = loaded ? add(loaded.from, loaded.view === 'month' ? 14 : 0) : shown
   const gridDays = loaded ? Array.from({ length: gridView === 'week' ? 7 : 30 }, (_, index) => add(loaded.from, index)) : []
   const common: ViewProps = { members, generalColor, events, today, now, selected: closed ? null : day, onSelect: chooseDay, onOpen: openEvent }
-  const inPanel = flow?.container === 'panel'
+  const inPanel = wide && flow?.container === 'panel'
 
   /** An unused day or appointment gives way to the time, without a history step. */
   const rest = () => {
+    if (small) {
+      // A dialog that waits for an answer stays.
+      if (document.querySelector('[role="dialog"]:not([data-layer])')) return
+      if (layerOf(location.state)?.layer === 'menu') goBack(1)
+      else if (flow || dayShown) closeSheet()
+      setIdle(true)
+      return
+    }
     focusTime.current = !!flow || !!panel.current?.contains(document.activeElement)
     returnTo.current = null
     dirty.current = false
     setFlow(null)
     update(copy => copy.delete('day'), true)
   }
-  // Only what is merely read closes by itself: the day's list and an appointment's details.
-  const restable = !omitted && !discard && (flow ? reading : !closed)
+  // Only what is merely read closes by itself: the calendar, the day's list, and an appointment's details.
+  const restable = !discard && (small ? !idle && (!flow || reading) : !omitted && (flow ? reading : !closed))
   useIdle(restable ? account?.dayPanelSeconds ?? DEFAULT_DAY_PANEL_SECONDS : 0, rest, params.toString())
   useEffect(() => {
-    if (!closed || flow || !focusTime.current) return
+    if (small || !closed || flow || !focusTime.current) return
     focusTime.current = false
     panel.current?.querySelector<HTMLElement>('[data-panel-heading]')?.focus()
-  }, [closed, flow])
+  }, [small, closed, flow])
+  const hideIdle = () => {
+    setIdle(false)
+    // Once the calendar is no longer inert.
+    setTimeout(() => document.querySelector<HTMLElement>('[data-focus-fallback]')?.focus(), 0)
+  }
+
+  const sheetDay = small && dayShown && !idle
   const flowView = flow && <AppointmentFlow key={flow.id} target={flow.target} members={members} container={flow.container}
-    onClose={closeFlow} onLeave={guard} onDirtyChange={value => { dirty.current = value }} onReadingChange={setReading} onSaved={saved}
-    onChanged={load} onReload={reloadOccurrence} />
+    onClose={closeFlow} onDismiss={small ? closeSheet : undefined} onLeave={guard} onDirtyChange={value => { dirty.current = value }}
+    onReadingChange={setReading} onSaved={saved} onChanged={load} onReload={reloadOccurrence} />
+  const dayView = <DayPanel day={day} today={today} now={now} members={members} generalColor={generalColor} events={events}
+    ready={dayLoaded && !error} sheet={small} onStep={chooseDay} onClose={small ? closeSheet : closeDay} onOpen={event => openEvent(event, day)} />
+  /** Nothing is lost by closing what is only read. */
+  const sheetReading = !flow || reading
+
+  const notices = <>
+    {error && <div role="alert" className="notice notice-error">{error}
+      <button type="button" className="button button-secondary" onClick={() => setAttempt(value => value + 1)}>Retry</button></div>}
+    {!loading && !error && members.length === 0 && <div className="notice notice-info" role="status">
+      Add family members to assign appointments to them. <Link to="/settings">Go to Settings</Link></div>}
+    {/* Lies in the gap above the calendar: coming and going, it moves nothing. */}
+    <p className="period-status" role="status">{loading ? 'Loading appointments…' : empty ? 'No appointments in this period.' : ''}</p>
+  </>
+  const calendar = loaded && !error && <>
+    {gridView === 'month' && <MonthView {...common} weeks={monthWeeks(gridShown)} month={headingMonth(gridShown)}
+      narrow={small ? phone : narrow} equal={narrow} least={small ? 2 : 3} onMoveWeek={moveWeek} wheel={wide} />}
+    {gridView === 'week' && <WeekView {...common} days={gridDays} narrow={narrow} focus={day} />}
+    {gridView === 'agenda' && <AgendaView {...common} days={gridDays} />}
+  </>
+  const heading = <h1 tabIndex={-1} data-focus-fallback>{periodLabel(view, shown, from, to, small)}</h1>
+  const discardDialog = discard && <Dialog labelledBy="discard-title" onClose={() => setDiscard(null)}>
+    <h2 id="discard-title">Discard changes?</h2>
+    <p>The appointment has input that is not saved.</p>
+    <div className="dialog-actions">
+      <button type="button" className="button button-secondary" autoFocus onClick={() => setDiscard(null)}>Keep editing</button>
+      <button type="button" className="button button-danger" onClick={() => { dirty.current = false; setDiscard(null); discard.action() }}>Discard changes</button>
+    </div>
+  </Dialog>
+
+  if (small) return <div className="calendar-page compact-page" style={dayColorStyle(account?.dayColors)}>
+    <div className="calendar-body" inert={idle}>
+      <header className="calendar-line">{heading}
+        <NowButton time={now.slice(11, 16)} forecast={weather.forecast} onClick={() => setIdle(true)} /></header>
+      <div className="calendar-notices">{notices}</div>
+      <div className={`calendar-layout view-${gridView}`}><div className="calendar-main">{calendar}</div></div>
+      <CalendarBar key={idle ? 'idle' : 'shown'} views={views} view={view} onView={chooseView} members={members} memberId={memberId}
+        onMember={id => update(copy => set(copy, 'member', id ? String(id) : null))} onStep={step} onToday={goToday} canAdd={!!loaded} onNew={openNew} />
+    </div>
+    {(sheetDay || flow) && <Dialog labelledBy={flow ? 'appointment-title' : 'day-title'} className="sheet" layer
+      backdropClassName={`sheet-backdrop${sheetReading ? ' reading' : ''}`}
+      onClose={flow?.container === 'dialog' ? closeFlow : closeSheet} onBackdrop={sheetReading ? closeSheet : undefined}>
+      <aside ref={panel} className="day-panel" aria-label="Selected day">{flow ? flowView : dayView}</aside>
+    </Dialog>}
+    {idle && <IdleScreen now={now} {...weather} onHide={hideIdle} />}
+    {discardDialog}
+  </div>
 
   return <div className="calendar-page" style={dayColorStyle(account?.dayColors)}>
     <header className="calendar-header">
-      <h1 tabIndex={-1} data-focus-fallback>{periodLabel(view, shown, from, to, narrow)}</h1>
+      {heading}
       <Stepper label="Period" previousLabel="Previous period" nextLabel="Next period" onPrevious={() => step(-1)} onNext={() => step(1)}>
         <button type="button" className="button button-secondary today-button" onClick={goToday}>Today</button>
       </Stepper>
@@ -272,38 +447,16 @@ export function CalendarPage() {
         onClick={() => update(copy => copy.set('member', String(member.id)))}><MemberBadge member={member} showName /></button>)}
     </div>
 
-    {error && <div role="alert" className="notice notice-error">{error}
-      <button type="button" className="button button-secondary" onClick={() => setAttempt(value => value + 1)}>Retry</button></div>}
-    {!loading && !error && members.length === 0 && <div className="notice notice-info" role="status">
-      Add family members to assign appointments to them. <Link to="/settings">Go to Settings</Link></div>}
-    {/* Lies in the gap above the calendar: coming and going, it moves nothing. */}
-    <p className="period-status" role="status">{loading ? 'Loading appointments…' : empty ? 'No appointments in this period.' : ''}</p>
+    {notices}
 
     <div className={`calendar-layout view-${gridView}`}>
-      <div className="calendar-main">
-        {loaded && !error && <>
-          {gridView === 'month' && <MonthView {...common} weeks={monthWeeks(gridShown)} month={headingMonth(gridShown)} narrow={narrow}
-            onMoveWeek={moveWeek} wheel={wide} />}
-          {gridView === 'week' && <WeekView {...common} days={gridDays} narrow={narrow} focus={day} />}
-          {gridView === 'agenda' && <AgendaView {...common} days={gridDays} />}
-        </>}
-      </div>
-      {(inPanel || !omitted) && <aside ref={panel} className="day-panel surface" aria-label="Selected day">
-        {inPanel ? flowView
-          : closed ? <ClosedDay now={now} />
-            : <DayPanel day={day} today={today} now={now} members={members} generalColor={generalColor} events={events} ready={dayLoaded && !error}
-                onStep={chooseDay} onClose={closeDay} onOpen={event => openEvent(event, day)} />}
-      </aside>}
+      <div className="calendar-main">{calendar}</div>
+      <aside ref={panel} className="day-panel surface" aria-label="Selected day">
+        {inPanel ? flowView : closed ? <ClosedDay now={now} /> : dayView}
+      </aside>
     </div>
 
     {flow && !inPanel && <Dialog key={flow.id} labelledBy="appointment-title" onClose={closeFlow} className="appointment-dialog">{flowView}</Dialog>}
-    {discard && <Dialog labelledBy="discard-title" onClose={() => setDiscard(null)}>
-      <h2 id="discard-title">Discard changes?</h2>
-      <p>The appointment has input that is not saved.</p>
-      <div className="dialog-actions">
-        <button type="button" className="button button-secondary" autoFocus onClick={() => setDiscard(null)}>Keep editing</button>
-        <button type="button" className="button button-danger" onClick={() => { dirty.current = false; setDiscard(null); discard.action() }}>Discard changes</button>
-      </div>
-    </Dialog>}
+    {discardDialog}
   </div>
 }

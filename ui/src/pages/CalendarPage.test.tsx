@@ -492,6 +492,7 @@ it('marks days with general appointments after the members in the narrow month, 
 })
 
 it('saves without participants as general and preselects nobody, also in a family with one member', async () => {
+  setViewport(1024)
   clock()
   vi.mocked(familyApi.list).mockResolvedValue([anna])
   range()
@@ -563,6 +564,7 @@ it('shows loading, a retryable error, and an empty period without an add button'
 })
 
 it('lets a family without members plan general appointments and links to adding members', async () => {
+  setViewport(1024)
   clock()
   vi.mocked(familyApi.list).mockResolvedValue([])
   range([general])
@@ -582,9 +584,10 @@ it('lets a family without members plan general appointments and links to adding 
 })
 
 it('starts a new appointment on the selected day, at the next full hour today and at 09:00 otherwise', async () => {
+  setViewport(1024)
   clock()
   range()
-  renderAt('/calendar?member=2')
+  renderAt('/calendar?member=2', true)
   await grid()
   await userEvent.click(button('New appointment'))
   let dialog = screen.getByRole('dialog', { name: 'New appointment' })
@@ -602,6 +605,7 @@ it('starts a new appointment on the selected day, at the next full hour today an
 })
 
 it('keeps the length when the start moves and saves an appointment past midnight', async () => {
+  setViewport(1024)
   clock()
   range()
   const create = vi.spyOn(calendarApi, 'create').mockResolvedValue(series())
@@ -624,10 +628,12 @@ it('keeps the length when the start moves and saves an appointment past midnight
   await userEvent.click(button('Save', within(dialog)))
   await waitFor(() => expect(create).toHaveBeenCalledWith(expect.objectContaining({
     startAt: '2026-11-12T21:00:00.000Z', endAt: '2026-11-13T00:00:00.000Z' })))
-  await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+  // The sheet then shows the day on which the appointment starts.
+  expect(await screen.findByRole('dialog', { name: 'Thu, 12 November' })).toBeInTheDocument()
 })
 
 it('offers end date, repeat, location, and notes on demand and validates inline', async () => {
+  setViewport(1024)
   clock()
   range()
   const create = vi.spyOn(calendarApi, 'create')
@@ -656,6 +662,7 @@ it('offers end date, repeat, location, and notes on demand and validates inline'
 })
 
 it('creates a weekly repeat on two weekdays with an end date', async () => {
+  setViewport(1024)
   range()
   const create = vi.spyOn(calendarApi, 'create').mockResolvedValue(series())
   renderAt('/calendar?date=2026-11-03')
@@ -678,12 +685,12 @@ it('creates a weekly repeat on two weekdays with an end date', async () => {
 })
 
 /** Details and follow-up steps behave the same in the dialog and in the day panel. */
-describe.each([['dialog', 1024], ['panel', 1440]] as const)('in the %s', (container, width) => {
-  const flow = () => container === 'dialog' ? screen.getByRole('dialog') : panel()
+describe.each([['sheet', 1024], ['panel', 1440]] as const)('in the %s', (container, width) => {
+  const flow = () => container === 'sheet' ? screen.getByRole('dialog') : panel()
   beforeEach(() => setViewport(width))
   const open = async (title: RegExp) => {
     await userEvent.click((await screen.findAllByRole('button', { name: title }))[0])
-    expect(screen.queryByRole('dialog') !== null).toBe(container === 'dialog')
+    expect(screen.queryByRole('dialog') !== null).toBe(container === 'sheet')
   }
 
   it('shows details and returns focus to the appointment', async () => {
@@ -692,9 +699,8 @@ describe.each([['dialog', 1024], ['panel', 1440]] as const)('in the %s', (contai
     await open(/Piano/)
     for (const text of ['Music school', 'Bring sheets', 'Anna']) expect(within(flow()).getAllByText(text).length).toBeGreaterThan(0)
     expect(screen.getByRole('grid')).toBeInTheDocument()
-    const opener = container === 'dialog' ? within(panel()).getByRole('button', { name: /Piano/ }) : null
-    await userEvent.click(button(container === 'dialog' ? 'Close' : 'Back', within(flow())))
-    await waitFor(() => expect(opener ?? within(panel()).getByRole('button', { name: /Piano/ })).toHaveFocus())
+    await userEvent.click(button('Back', within(flow())))
+    await waitFor(() => expect(within(panel()).getByRole('button', { name: /Piano/ })).toHaveFocus())
   })
 
   it('confirms deletion, refreshes, and moves focus to a sensible place', async () => {
@@ -923,9 +929,8 @@ it('closes an unused day after the pause, but not a used one or an editor', asyn
   expect(screen.getByLabelText('Title')).toHaveValue('Typed')
 })
 
-it.each([['panel', 1440], ['dialog', 1024]])('closes unused details in the %s together with the day', async (_, width) => {
+it('closes unused details in the panel together with the day', async () => {
   clock()
-  setViewport(width as number)
   range([timed(1, 'Piano', '2026-10-14T15:00', '2026-10-14T16:00')])
   renderAt('/calendar')
   await userEvent.click(await within(await screen.findByRole('complementary', { name: 'Selected day' })).findByRole('button', { name: /Piano/ }))

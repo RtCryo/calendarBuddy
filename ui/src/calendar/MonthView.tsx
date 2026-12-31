@@ -11,22 +11,22 @@ import type { ViewProps } from './viewProps'
 const NUMBER_HEIGHT = 34
 const ROW_HEIGHT = 27
 
-/** How many appointment rows fit into a week's height; three at least. */
-function useRows() {
+/** How many appointment rows fit into a week's height, and at least this many. */
+function useRows(least: number) {
   const row = useRef<HTMLDivElement>(null)
-  const [rows, setRows] = useState(3)
+  const [fitting, setRows] = useState(0)
   useEffect(() => {
     const node = row.current
     if (!node || typeof ResizeObserver === 'undefined') return
-    const observer = new ResizeObserver(() => setRows(Math.max(3, Math.floor((node.clientHeight - NUMBER_HEIGHT) / ROW_HEIGHT))))
+    const observer = new ResizeObserver(() => setRows(Math.floor((node.clientHeight - NUMBER_HEIGHT) / ROW_HEIGHT)))
     observer.observe(node)
     return () => observer.disconnect()
   }, [])
-  return [row, rows] as const
+  return [row, Math.max(least, fitting)] as const
 }
 
 type WeekProps = ViewProps & {
-  week: string[]; month: string; compact: boolean; narrow: boolean
+  week: string[]; month: string; compact: boolean; narrow: boolean; least: number
   onKey: (event: React.KeyboardEvent, day: string) => void
 }
 
@@ -42,8 +42,8 @@ function Entry({ item, past, members, generalColor, now }: { item: Lane; past: b
   </span>
 }
 
-function Week({ week, month, compact, narrow, members, generalColor, events, today, now, selected, onSelect, onKey }: WeekProps) {
-  const [row, rows] = useRows()
+function Week({ week, month, compact, narrow, least, members, generalColor, events, today, now, selected, onSelect, onKey }: WeekProps) {
+  const [row, rows] = useRows(least)
   const small = compact && !narrow ? layoutCompactWeek(week, events) : null
   const layout: WeekLayout | null = narrow || small ? null : layoutWeek(week, events, rows)
   const items = small?.items ?? layout?.items ?? []
@@ -77,8 +77,14 @@ function Week({ week, month, compact, narrow, members, generalColor, events, tod
   </div>
 }
 
-export function MonthView({ weeks, month, narrow, onMoveWeek, wheel, ...props }: ViewProps & {
-  weeks: string[][]; month: string; narrow: boolean
+export function MonthView({ weeks, month, narrow, equal = narrow, least = 3, onMoveWeek, wheel, ...props }: ViewProps & {
+  weeks: string[][]; month: string
+  /** Markers instead of appointments. */
+  narrow: boolean
+  /** All weeks have the same height, so none is compact. */
+  equal?: boolean
+  /** Appointment rows of a week at least. */
+  least?: number
   /** Moves the grid by whole weeks; the selected day stays. */
   onMoveWeek: (weeks: number) => void
   wheel: boolean
@@ -132,6 +138,6 @@ export function MonthView({ weeks, month, narrow, onMoveWeek, wheel, ...props }:
     <div role="row" className="weekday-row">{weekdayNames.map(day => <div key={day} className="weekday-heading" role="columnheader">
       <span aria-hidden="true">{narrow ? day[0] : day[0] + day.slice(1, 3).toLowerCase()}</span>
       <span className="sr-only">{day[0] + day.slice(1).toLowerCase()}</span></div>)}</div>
-    {weeks.map((week, index) => <Week key={week[0]} {...props} week={week} month={month} narrow={narrow} compact={index < 2} onKey={onKey} />)}
+    {weeks.map((week, index) => <Week key={week[0]} {...props} week={week} month={month} narrow={narrow} least={least} compact={index < 2 && !equal} onKey={onKey} />)}
   </div>
 }
