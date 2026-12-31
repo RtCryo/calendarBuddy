@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
+import axios from 'axios'
 import { useAccount } from '../account/context'
 import { calendarApi, colors, familyApi, GRAPHITE, type Member, type RemovalImpact } from '../api/calendar'
 import { add, initials, today } from '../calendar/dates'
@@ -27,25 +28,40 @@ export function FamilySection() {
   const [impact, setImpact] = useState<RemovalImpact | null>(null)
   const [busy, setBusy] = useState(false)
 
+  const issued = useRef(0)
+  const applied = useRef(0)
+
+  /** A quiet reload that fails leaves the list as it is. */
   const reload = useCallback(async (quiet = false) => {
+    const ticket = ++issued.current
     if (!quiet) { setLoading(true); setFailed(false) }
     try {
       const next = await familyApi.list()
-      setMembers(next)
       const from = today()
       const events = await calendarApi.range(from, add(from, 99))
+      if (ticket < applied.current) return
+      applied.current = ticket
+      setMembers(next)
       setCounts(Object.fromEntries(next.map(member => [member.id,
         events.filter(event => event.participantIds.includes(member.id)).length])))
       setFailed(false)
-    } catch { setFailed(true) }
-    finally { setLoading(false) }
+      setLoading(false)
+      // A removal question about a member who is gone has nothing left to ask.
+      setRemoving(current => current && next.some(member => member.id === current.id) ? current : null)
+    } catch {
+      if (quiet || ticket < applied.current) return
+      setFailed(true)
+      setLoading(false)
+    }
   }, [])
 
   useEffect(() => { void Promise.resolve().then(() => reload()) }, [reload])
   useDataChanged(() => {
     void reload(true)
     // An open removal question shows the current effect, or closes when the member is gone.
-    if (removing) familyApi.impact(removing.id).then(setImpact).catch(() => setRemoving(null))
+    if (removing) familyApi.impact(removing.id).then(setImpact).catch(error => {
+      if (axios.isAxiosError(error) && error.response?.status === 404) setRemoving(null)
+    })
   })
 
   const openEditor = (member: Member | 'new') => {

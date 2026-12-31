@@ -34,6 +34,10 @@ calendarBuddy follows the root capability [`homebuddy-voice`](https://github.com
 - **Local times.** Tools take and return `YYYY-MM-DDTHH:mm` in the account's time zone. A time skipped by daylight saving is rejected; a repeated one means the earlier instant.
 - **Series changes.** `SeriesEdit.java` applies a change of one occurrence to the series like `ui/src/calendar/series.ts`. Both are tested with `shared/series-cases.json`; change the cases and both implementations together.
 
+## Open pages
+
+A visible signed-in page reads its data again every 60 seconds and once when it becomes visible, so changes made on other devices appear; this serves the family board of the root capability [`homebuddy-android`](https://github.com/RtCryo/homeBuddy/blob/main/openspec/specs/homebuddy-android/spec.md) and every browser alike (`ui/src/components/useRefreshWhileVisible.ts`). It uses the same silent reload as a change by voice, so dialogs, the editor, and typed input stay; an appointment that is already open keeps what it showed. A failed reload changes nothing on screen, and an answer applies only when it is newer than the one shown.
+
 ## Data and API
 
 Liquibase changesets create `accounts`, `family_members`, `appointments`, `appointment_participants`, and `appointment_exdates`. The API validates and applies all writes in transactions. Appointment participants use account-consistent foreign keys. No participant rows mean a general appointment; there is no flag. Requests always send `participantIds`: `[]` is general and a missing list is answered with 400, so an update that forgets it does not remove everybody. Queries with `memberId` and the removal of a member leave general appointments out. A detached occurrence is an appointment row with `series_id` and `original_date`; a skipped occurrence is an exdate. The parent series version guards both kinds of change.

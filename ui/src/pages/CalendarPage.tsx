@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { calendarApi, DEFAULT_DAY_PANEL_SECONDS, familyApi, GRAPHITE, type Appointment, type Member } from '../api/calendar'
 import { useAccount } from '../account/context'
@@ -79,26 +79,43 @@ export function CalendarPage() {
   const [flow, setFlow] = useState<OpenFlow | null>(null)
   const [discard, setDiscard] = useState<{ action: () => void } | null>(null)
   const [reading, setReading] = useState(false)
-  const latest = useRef(0)
+  /** Requests are numbered: an answer counts when it is newer than the one shown. */
+  const issued = useRef(0)
+  const applied = useRef(0)
   const dirty = useRef(false)
   const flowCount = useRef(0)
   const returnTo = useRef<string | null>(null)
   const panel = useRef<HTMLElement>(null)
   const focusTime = useRef(false)
 
+  const inputs = [view, from, to, memberId, extra].join()
+  /** What the page shows now, for answers that arrive after it moved on. */
+  const wanted = useRef(inputs)
+  useLayoutEffect(() => { wanted.current = inputs })
+
   const load = async () => {
-    const ticket = ++latest.current
+    const ticket = ++issued.current
     const [members, events, aside] = await Promise.all([familyApi.list(), calendarApi.range(from, to, memberId),
       extra ? calendarApi.range(extra, add(extra, 1), memberId) : []])
-    if (ticket !== latest.current) return null
+    if (inputs !== wanted.current) return null
     const known = new Set(events.map(eventKey))
     const all = [...events, ...aside.filter(event => !known.has(eventKey(event)))]
-    setLoaded({ view, from, to, member: memberId, extra, members, events: all })
+    if (ticket > applied.current) {
+      applied.current = ticket
+      setLoaded({ view, from, to, member: memberId, extra, members, events: all })
+      setError('')
+    }
     return all
   }
   const show = () => {
     setError('')
-    return load().catch(() => { setLoaded(null); setError('The calendar could not be loaded. Try again.') })
+    const loading = load()
+    const ticket = issued.current
+    return loading.catch(() => {
+      if (inputs !== wanted.current || ticket < applied.current) return
+      setLoaded(null)
+      setError('The calendar could not be loaded. Try again.')
+    })
   }
 
   useEffect(() => {
@@ -108,8 +125,9 @@ export function CalendarPage() {
   // Settings changed on another device of the family show up when the calendar is opened.
   useEffect(() => { void reload() }, [reload])
 
-  // No loading state, so an open dialog or editor and what was typed into it stay.
-  useDataChanged(() => { load().then(events => { if (events) setError('') }).catch(() => setError('The calendar could not be loaded. Try again.')) })
+  // No loading state, so an open dialog or editor and what was typed into it stay. A failure leaves
+  // the page as it is; the next refresh tries again.
+  useDataChanged(() => { load().catch(() => undefined) })
   const reloadOccurrence = async (stale: Appointment) => {
     const fresh = await load()
     return fresh?.find(item => item.appointmentId === stale.appointmentId && item.occurrenceDate === stale.occurrenceDate)

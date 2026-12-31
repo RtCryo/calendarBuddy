@@ -12,12 +12,15 @@ export function AccountProvider({ children }: { children: ReactNode }) {
   const [account, setLoaded] = useState<Account | null>(null)
   const [ready, setReady] = useState(false)
   /** Counts up with every request and every saved setting, so an older answer never replaces a newer state. */
-  const latest = useRef(0)
-  const setAccount = useCallback((saved: Account) => { latest.current++; setLoaded(saved) }, [])
+  const issued = useRef(0)
+  const applied = useRef(0)
+  const setAccount = useCallback((saved: Account) => { applied.current = ++issued.current; setLoaded(saved) }, [])
   const reload = useCallback(() => {
-    const ticket = ++latest.current
+    const ticket = ++issued.current
     return accountApi.get().then(loaded => {
-      if (ticket !== latest.current) return
+      // A newer request that fails or is still running does not discard this answer.
+      if (ticket < applied.current) return
+      applied.current = ticket
       setAccountZone(loaded.timeZone)
       setLoaded(loaded)
     }).catch(() => undefined)
