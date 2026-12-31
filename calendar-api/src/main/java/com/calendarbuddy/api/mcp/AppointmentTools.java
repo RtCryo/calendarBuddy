@@ -15,6 +15,7 @@ import java.time.Duration;
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
 import java.time.ZoneId;
+import java.time.ZonedDateTime;
 import java.time.format.DateTimeFormatter;
 import java.time.format.TextStyle;
 import java.time.temporal.ChronoUnit;
@@ -38,6 +39,11 @@ class AppointmentTools {
     private static final int MAX_FOUND = 100;
     private static final DateTimeFormatter DAY =
             DateTimeFormatter.ofPattern("EEE d MMM yyyy", Locale.ENGLISH);
+    private static final DateTimeFormatter DATE =
+            DateTimeFormatter.ofPattern("d MMM yyyy", Locale.ENGLISH);
+    private static final DateTimeFormatter TIME = DateTimeFormatter.ofPattern("HH:mm");
+    private static final DateTimeFormatter TIME_AND_ZONE =
+            DateTimeFormatter.ofPattern("HH:mm z", Locale.ENGLISH);
 
     private final AppointmentService appointments;
     private final FamilyMemberService members;
@@ -74,50 +80,93 @@ class AppointmentTools {
         return result;
     }
 
+    /** Describes the appointment as it would be stored and binds every value filled in here. */
+    Map<String, Object> previewCreate(AccountPrincipal account, ToolArguments arguments) {
+        ZoneId zone = zone(account);
+        AppointmentResponse checked =
+                appointments.check(account.id(), zone, newAppointment(arguments, zone));
+
+        List<Map<String, String>> fields = new ArrayList<>();
+        fields.add(field("When", period(checked, zone)));
+        fields.add(
+                field("Participants", who(Set.copyOf(checked.participantIds()), names(account))));
+        if (checked.recurrence() != null)
+            fields.add(field("Repeats", repeats(checked.recurrence())));
+        if (!checked.location().isBlank()) fields.add(field("Location", checked.location()));
+        if (!checked.notes().isBlank()) fields.add(field("Notes", checked.notes()));
+
+        Map<String, Object> bound = new LinkedHashMap<>(arguments.values());
+        bound.put("allDay", checked.allDay());
+        if (checked.allDay()) {
+            bound.put("start", text(checked.startDate()));
+            bound.put("end", text(checked.endDate()));
+        } else {
+            bound.put("start", LocalTimes.format(checked.startAt(), zone));
+            // An end that would be read back as another instant is left to the creation, which
+            // works out the same one again. An end the user gave is always read back unchanged.
+            if (repeatedEnd(checked, zone)) bound.remove("end");
+            else bound.put("end", LocalTimes.format(checked.endAt(), zone));
+        }
+        bound.put("participantIds", checked.participantIds());
+        return Map.of(
+                "title",
+                "New appointment",
+                "items",
+                List.of(Map.of("text", checked.title(), "fields", fields)),
+                "arguments",
+                bound);
+    }
+
     Map<String, Object> create(AccountPrincipal account, ToolArguments arguments) {
         ZoneId zone = zone(account);
         return metrics.appointment(
                 Operation.CREATE,
                 () -> {
-                    String start = arguments.text("start");
-                    boolean allDay =
-                            arguments.has("allDay")
-                                    ? arguments.flag("allDay")
-                                    : start != null && start.length() == 10;
-                    OffsetDateTime startAt = null, endAt = null;
-                    LocalDate startDate = null, endDate = null;
-                    if (allDay) {
-                        startDate = LocalTimes.date("start", start);
-                        endDate =
-                                arguments.filled("end")
-                                        ? LocalTimes.date("end", arguments.text("end"))
-                                        : startDate;
-                    } else {
-                        startAt = LocalTimes.parse("start", start, zone);
-                        endAt =
-                                arguments.filled("end")
-                                        ? LocalTimes.parse("end", arguments.text("end"), zone)
-                                        : startAt.toInstant()
-                                                .plus(Duration.ofHours(1))
-                                                .atZone(zone)
-                                                .toOffsetDateTime();
-                    }
-                    AppointmentRequest request =
-                            new AppointmentRequest(
-                                    arguments.text("title"),
-                                    Objects.requireNonNullElse(arguments.text("location"), ""),
-                                    Objects.requireNonNullElse(arguments.text("notes"), ""),
-                                    allDay,
-                                    startAt,
-                                    endAt,
-                                    startDate,
-                                    endDate,
-                                    participants(account, arguments),
-                                    rule(null, arguments.object("recurrence")),
-                                    null);
-                    AppointmentResponse saved = appointments.create(account.id(), zone, request);
+                    AppointmentResponse saved =
+                            appointments.create(
+                                    account.id(), zone, newAppointment(arguments, zone));
                     return Map.of("created", describe(saved, zone, names(account)));
                 });
+    }
+
+    /** The request for a new appointment with all defaults, for its preview and its creation. */
+    private static AppointmentRequest newAppointment(ToolArguments arguments, ZoneId zone) {
+        String start = arguments.text("start");
+        boolean allDay =
+                arguments.has("allDay")
+                        ? arguments.flag("allDay")
+                        : start != null && start.length() == 10;
+        OffsetDateTime startAt = null, endAt = null;
+        LocalDate startDate = null, endDate = null;
+        if (allDay) {
+            startDate = LocalTimes.date("start", start);
+            endDate =
+                    arguments.filled("end")
+                            ? LocalTimes.date("end", arguments.text("end"))
+                            : startDate;
+        } else {
+            startAt = LocalTimes.parse("start", start, zone);
+            endAt =
+                    arguments.filled("end")
+                            ? LocalTimes.parse("end", arguments.text("end"), zone)
+                            : startAt.toInstant()
+                                    .plus(Duration.ofHours(1))
+                                    .atZone(zone)
+                                    .toOffsetDateTime();
+        }
+        return new AppointmentRequest(
+                arguments.text("title"),
+                Objects.requireNonNullElse(arguments.text("location"), ""),
+                Objects.requireNonNullElse(arguments.text("notes"), ""),
+                allDay,
+                startAt,
+                endAt,
+                startDate,
+                endDate,
+                // Nobody named means a general appointment.
+                arguments.has("participantIds") ? arguments.ids("participantIds") : Set.of(),
+                rule(null, arguments.object("recurrence")),
+                null);
     }
 
     /** One appointment, or one occurrence of a series. */
@@ -195,7 +244,10 @@ class AppointmentTools {
                         instant(result.endAt(), current.endAt(), series.endAt(), zone, "end"),
                         result.startDate() == null ? null : LocalDate.parse(result.startDate()),
                         result.endDate() == null ? null : LocalDate.parse(result.endDate()),
-                        new HashSet<>(result.participantIds()),
+                        // Named explicitly, they also apply when this occurrence has them already.
+                        arguments.has("participantIds")
+                                ? changed.participantIds()
+                                : new HashSet<>(result.participantIds()),
                         result.recurrence(),
                         series.version());
         boolean scheduleChanged =
@@ -215,9 +267,12 @@ class AppointmentTools {
         AppointmentRequest request = change.request();
         List<String> details = new ArrayList<>();
         details.add("Series since " + when(series, zone));
+        if (series.participantIds().isEmpty()) details.add("General");
         details.add("Every occurrence changes");
         if (!Objects.equals(series.title(), request.title()))
             details.add("New title: " + request.title());
+        if (!Set.copyOf(series.participantIds()).equals(request.participantIds()))
+            details.add("New participants: " + who(request.participantIds(), names(account)));
         if (change.scheduleChanged()) {
             details.add(
                     "New start of the series: "
@@ -271,6 +326,7 @@ class AppointmentTools {
                 throw LocalTimes.bad(
                         "scope: '" + found.title() + "' repeats; choose this occurrence or all");
             String details = when(found, zone);
+            if (general(account, found, scope)) details += " · General";
             if (found.recurring())
                 details +=
                         "all".equals(scope)
@@ -323,6 +379,7 @@ class AppointmentTools {
                                                                             series, 0L));
                                             String scope =
                                                     entry.has("scope") ? entry.text("scope") : null;
+                                            boolean general = general(account, found, scope);
                                             appointments.delete(
                                                     account.id(),
                                                     zone,
@@ -339,7 +396,9 @@ class AppointmentTools {
                                                             "title",
                                                             found.title(),
                                                             "when",
-                                                            when(found, zone)));
+                                                            when(found, zone),
+                                                            "general",
+                                                            general));
                                             return null;
                                         }));
             } catch (ResponseStatusException error) {
@@ -359,6 +418,15 @@ class AppointmentTools {
                         : null;
         return appointments.occurrence(
                 account.id(), zone(account), arguments.number("appointmentId"), date);
+    }
+
+    /** Whether what the scope covers is general: the whole series, or the found occurrence. */
+    private boolean general(AccountPrincipal account, AppointmentResponse found, String scope) {
+        AppointmentResponse affected =
+                found.recurring() && "all".equals(scope)
+                        ? appointments.get(account.id(), zone(account), found.seriesId())
+                        : found;
+        return affected.participantIds().isEmpty();
     }
 
     /** An omitted field keeps its value and an empty one clears it. */
@@ -471,23 +539,18 @@ class AppointmentTools {
         }
     }
 
-    private Set<Long> participants(AccountPrincipal account, ToolArguments arguments) {
-        if (arguments.has("participantIds")) return arguments.ids("participantIds");
-        List<MemberResponse> family = members.list(account.id());
-        if (family.size() == 1) return Set.of(family.getFirst().id());
-        if (family.isEmpty())
-            throw LocalTimes.bad(
-                    "participantIds: there is no family member yet; create a family member first");
-        throw LocalTimes.bad(
-                "participantIds: ask which family member takes part: "
-                        + family.stream()
-                                .map(MemberResponse::name)
-                                .collect(Collectors.joining(", ")));
-    }
-
     private Map<Long, String> names(AccountPrincipal account) {
         return members.list(account.id()).stream()
                 .collect(Collectors.toMap(MemberResponse::id, MemberResponse::name));
+    }
+
+    /** Names in alphabetical order, or "General" when nobody takes part. */
+    private static String who(Set<Long> participantIds, Map<Long, String> names) {
+        if (participantIds.isEmpty()) return "General";
+        return participantIds.stream()
+                .map(id -> names.getOrDefault(id, "unknown"))
+                .sorted()
+                .collect(Collectors.joining(", "));
     }
 
     private static boolean matches(AppointmentResponse item, String text) {
@@ -517,6 +580,7 @@ class AppointmentTools {
                 item.participantIds().stream()
                         .map(id -> Map.of("id", id, "name", names.getOrDefault(id, "")))
                         .toList());
+        result.put("general", item.participantIds().isEmpty());
         if (item.location() != null && !item.location().isEmpty())
             result.put("location", item.location());
         if (item.notes() != null && !item.notes().isEmpty()) result.put("notes", item.notes());
@@ -568,7 +632,54 @@ class AppointmentTools {
 
     private static String when(OffsetDateTime value, ZoneId zone) {
         var local = value.atZoneSameInstant(zone);
-        return DAY.format(local) + ", " + DateTimeFormatter.ofPattern("HH:mm").format(local);
+        return DAY.format(local) + ", " + TIME.format(local);
+    }
+
+    private static Map<String, String> field(String label, String value) {
+        return Map.of("label", label, "value", value);
+    }
+
+    /** Start and end, or the days of an all-day appointment. */
+    private static String period(AppointmentResponse item, ZoneId zone) {
+        if (item.allDay()) return when(item, zone);
+        ZonedDateTime start = item.startAt().atZone(zone), end = item.endAt().atZone(zone);
+        // In the hour that occurs twice, the local times alone would show a wrong length.
+        DateTimeFormatter time = repeatedEnd(item, zone) ? TIME_AND_ZONE : TIME;
+        String until = time.format(end);
+        if (!start.toLocalDate().equals(end.toLocalDate())) until = DAY.format(end) + ", " + until;
+        return DAY.format(start) + ", " + time.format(start) + " to " + until;
+    }
+
+    /** Whether the end is the later instant of a local time that occurs twice. */
+    private static boolean repeatedEnd(AppointmentResponse item, ZoneId zone) {
+        return !LocalTimes.parse("end", LocalTimes.format(item.endAt(), zone), zone)
+                .toInstant()
+                .equals(item.endAt());
+    }
+
+    /** For example "Every 2 weeks on Mon, Wed, until 30 Jun 2027". */
+    private static String repeats(RecurrenceRequest rule) {
+        String unit =
+                switch (rule.frequency()) {
+                    case "DAILY" -> "day";
+                    case "WEEKLY" -> "week";
+                    case "MONTHLY" -> "month";
+                    default -> "year";
+                };
+        String text =
+                rule.interval() == 1
+                        ? "Every " + unit
+                        : "Every " + rule.interval() + " " + unit + "s";
+        if (!rule.weekdays().isEmpty())
+            text +=
+                    rule.weekdays().stream()
+                            .sorted()
+                            .map(day -> day.getDisplayName(TextStyle.SHORT, Locale.ENGLISH))
+                            .collect(Collectors.joining(", ", " on ", ""));
+        if (rule.until() != null) text += ", until " + DATE.format(rule.until());
+        if (rule.count() != null)
+            text += ", " + rule.count() + (rule.count() == 1 ? " time" : " times");
+        return text;
     }
 
     private static ResponseStatusException changed() {

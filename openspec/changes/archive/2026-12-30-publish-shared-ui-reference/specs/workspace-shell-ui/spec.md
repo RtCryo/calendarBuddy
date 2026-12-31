@@ -1,0 +1,22 @@
+# Spec Delta
+
+## MODIFIED Requirements
+
+### Requirement: The workspace shell identifies calendarBuddy and its destinations
+The authenticated workspace SHALL use the shell defined by the root capability `homebuddy-ui-family`, for which calendarBuddy's design-system reference is the model, with the calendarBuddy brand mark and name, navigation links to Calendar and Settings, and, in the sidebar, the signed-in email and sign-out as an icon with a tooltip and an accessible name. It SHALL NOT show a breadcrumb or a separate top bar. The workspace root SHALL open the Calendar. `/family` SHALL lead to the settings. Unknown authenticated routes SHALL show a not-found state with a link to the Calendar.
+
+#### Scenario: View workspace navigation
+- **WHEN** an authenticated user views the workspace shell
+- **THEN** it shows the calendarBuddy brand and contains Calendar and Settings links with the current page marked as active
+
+#### Scenario: Open the workspace root
+- **WHEN** an authenticated user opens `/`
+- **THEN** the user is taken to `/calendar`
+
+#### Scenario: Open an old family link
+- **WHEN** an authenticated user opens `/family`
+- **THEN** the settings with the family members are shown
+
+#### Scenario: Narrow viewport
+- **WHEN** the shell is viewed at 680 px or less
+- **THEN** navigation becomes a horizontal strip and sign-out remains available

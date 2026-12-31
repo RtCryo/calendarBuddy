@@ -376,4 +376,160 @@ class AppointmentApiTest {
                 .isEqualTo(16);
         assertThat(count("appointments", id)).isEqualTo(1);
     }
+
+    private static final String NOBODY = "\"participantIds\":[]";
+
+    /** The body of a request with other participants: a JSON list, or null to leave them out. */
+    private static String withParticipants(String body, String list) {
+        return body.replaceFirst(
+                "\"participantIds\":\\[\\d+],",
+                list == null ? "" : "\"participantIds\":" + list + ",");
+    }
+
+    @Test
+    void createsAGeneralAppointmentInAFamilyWithoutMembers() throws Exception {
+        UUID account = UUID.randomUUID();
+        Reply created =
+                call(
+                        "POST",
+                        "/api/appointments",
+                        account,
+                        withParticipants(body("Chimney sweep", 10, 0, "null", null), "[]"));
+        assertThat(created.status()).isEqualTo(201);
+        assertThat(created.body()).contains(NOBODY);
+        assertThat(call("GET", RANGE, account, null).count(NOBODY)).isEqualTo(1);
+    }
+
+    @Test
+    void makesAnAppointmentGeneralAndAssignsItAgain() throws Exception {
+        UUID account = UUID.randomUUID();
+        long anna = member(account, "Anna");
+        String path =
+                "/api/appointments/"
+                        + call(
+                                        "POST",
+                                        "/api/appointments",
+                                        account,
+                                        body("Dentist", 9, anna, "null", null))
+                                .number("appointmentId");
+        String byAnna = RANGE + "&memberId=" + anna;
+        assertThat(call("GET", byAnna, account, null).count("Dentist")).isEqualTo(1);
+
+        Reply general =
+                call(
+                        "PUT",
+                        path,
+                        account,
+                        withParticipants(body("Dentist", 9, anna, "null", 0L), "[]"));
+        assertThat(general.status()).isEqualTo(200);
+        assertThat(general.body()).contains(NOBODY, "Dentist", "2026-11-03T08:00:00Z");
+        assertThat(call("GET", RANGE, account, null).count(NOBODY)).isEqualTo(1);
+        assertThat(call("GET", byAnna, account, null).body()).isEqualTo("[]");
+
+        Reply assigned =
+                call(
+                        "PUT",
+                        path,
+                        account,
+                        body("Dentist", 9, anna, "null", general.number("version")));
+        assertThat(assigned.status()).isEqualTo(200);
+        assertThat(call("GET", byAnna, account, null).count("Dentist")).isEqualTo(1);
+    }
+
+    @Test
+    void rejectsAMissingListAndForeignParticipantsWithoutChanges() throws Exception {
+        UUID account = UUID.randomUUID();
+        long anna = member(account, "Anna");
+        long stranger = member(UUID.randomUUID(), "Eve");
+        String valid = body("Dentist", 9, anna, "null", 0L);
+        String path =
+                "/api/appointments/"
+                        + call("POST", "/api/appointments", account, valid).number("appointmentId");
+        for (String list : new String[] {null, "null"}) {
+            String body = withParticipants(valid, list);
+            for (Reply reply :
+                    List.of(
+                            call("POST", "/api/appointments", account, body),
+                            call("PUT", path, account, body))) {
+                assertThat(reply.status()).isEqualTo(400);
+                assertThat(reply.body()).contains("\"fieldErrors\":{\"participantIds\":");
+            }
+        }
+        String foreign = withParticipants(valid, "[" + stranger + "]");
+        assertThat(call("POST", "/api/appointments", account, foreign).status()).isEqualTo(404);
+        assertThat(call("PUT", path, account, foreign).status()).isEqualTo(404);
+        Reply listed = call("GET", RANGE, account, null);
+        assertThat(listed.count("\"title\"")).isEqualTo(1);
+        assertThat(listed.count("\"participantIds\":[" + anna + "]")).isEqualTo(1);
+    }
+
+    @Test
+    void assignsOneOccurrenceOfAGeneralSeriesAndThenAll() throws Exception {
+        UUID account = UUID.randomUUID();
+        long ben = member(account, "Ben");
+        long id =
+                call(
+                                "POST",
+                                "/api/appointments",
+                                account,
+                                withParticipants(body("Bins", 7, 0, WEEKLY, null), "[]"))
+                        .number("appointmentId");
+        String bens = "\"participantIds\":[" + ben + "]";
+        Reply one =
+                call(
+                        "PUT",
+                        "/api/appointments/" + id + "?scope=this&occurrenceDate=2026-11-10",
+                        account,
+                        body("2026-11-10", "Bins", 7, ben, "null", 0L));
+        assertThat(one.status()).isEqualTo(200);
+        Reply listed = call("GET", RANGE, account, null);
+        assertThat(listed.count(NOBODY)).isEqualTo(3);
+        assertThat(listed.count(bens)).isEqualTo(1);
+
+        long version = call("GET", "/api/appointments/" + id, account, null).number("version");
+        Reply all =
+                call(
+                        "PUT",
+                        "/api/appointments/" + id + "?scope=all",
+                        account,
+                        body("Bins", 7, ben, WEEKLY, version));
+        assertThat(all.status()).isEqualTo(200);
+        assertThat(call("GET", RANGE, account, null).count(bens)).isEqualTo(4);
+    }
+
+    @Test
+    void removingAMemberNeitherCountsNorDeletesGeneralAppointments() throws Exception {
+        UUID account = UUID.randomUUID();
+        long ben = member(account, "Ben");
+        call(
+                "POST",
+                "/api/appointments",
+                account,
+                withParticipants(body("Chimney sweep", 10, 0, "null", null), "[]"));
+        long bins =
+                call(
+                                "POST",
+                                "/api/appointments",
+                                account,
+                                withParticipants(body("Bins", 7, 0, WEEKLY, null), "[]"))
+                        .number("appointmentId");
+        call("POST", "/api/appointments", account, body("Dentist", 9, ben, "null", null));
+        // One occurrence of the general series belongs to Ben alone.
+        call(
+                "PUT",
+                "/api/appointments/" + bins + "?scope=this&occurrenceDate=2026-11-10",
+                account,
+                body("2026-11-10", "Bins", 7, ben, "null", 0L));
+
+        Reply impact = call("GET", "/api/family-members/" + ben + "/removal-impact", account, null);
+        assertThat(impact.number("deleteCount")).isEqualTo(2);
+        assertThat(impact.number("unlinkCount")).isZero();
+        assertThat(call("DELETE", "/api/family-members/" + ben, account, null).status())
+                .isEqualTo(200);
+        Reply left = call("GET", RANGE, account, null);
+        assertThat(left.count("Chimney sweep")).isEqualTo(1);
+        assertThat(left.count("\"title\":\"Bins\"")).isEqualTo(3);
+        assertThat(left.count(NOBODY)).isEqualTo(4);
+        assertThat(left.body()).doesNotContain("Dentist");
+    }
 }

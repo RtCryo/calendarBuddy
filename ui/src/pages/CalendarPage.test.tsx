@@ -4,9 +4,10 @@ import { AxiosError } from 'axios'
 import { MemoryRouter, Route, Routes, useLocation, useNavigate } from 'react-router-dom'
 import { useEffect } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { calendarApi, familyApi, type Appointment } from '../api/calendar'
+import { accountApi, calendarApi, familyApi, type Appointment } from '../api/calendar'
 import { resetViewport, setViewport } from '../test-utils'
 import { announceDataChanged } from '../voice/changes'
+import { AccountProvider } from '../account/AccountProvider'
 import { AccountContext } from '../account/context'
 import { CalendarPage } from './CalendarPage'
 
@@ -174,7 +175,7 @@ it('leaves the wheel alone while the page itself scrolls', async () => {
   expect(where().get('at')).toBeNull()
 })
 
-it('shows bars once, three rows with the rest behind "+N more", and markers in compact weeks', async () => {
+it('shows bars once, three rows with the rest behind "+N more", and dots in compact weeks', async () => {
   clock()
   const busy = [1, 2, 3, 4, 5].map(id => timed(id, `Task ${id}`, `2026-10-15T0${id}:00`, `2026-10-15T0${id}:30`))
   range([...busy, wholeDays(20, 'Holidays', '2026-10-19', '2026-10-21'),
@@ -188,7 +189,7 @@ it('shows bars once, three rows with the rest behind "+N more", and markers in c
   expect(cell('2026-10-19')).toHaveTextContent('Holidays')
 
   expect(cell('2026-10-06')).toHaveTextContent('2 events')
-  expect(cell('2026-10-06').querySelectorAll('.marker')).toHaveLength(3)
+  expect(cell('2026-10-06').querySelectorAll('.summary .dot')).toHaveLength(3)
   expect(within(screen.getByRole('grid')).queryByText('Judo')).not.toBeInTheDocument()
 
   await userEvent.click(button(/3 more appointments/))
@@ -302,6 +303,86 @@ it('marks the current time above a running appointment, which says when it ends'
   expect(list.querySelectorAll('.running')).toHaveLength(1)
 })
 
+/** The hex colors of an appointment's fill, in their order. */
+const fillOf = (node: Element) => (node as HTMLElement).style.getPropertyValue('--fill').match(/#[0-9a-f]{6}/g)
+const [CORAL, TEAL, AMBER] = ['#ad3d2d', '#116653', '#895500']
+const entryOf = (title: string, scope: Element = document.body) => [...scope.querySelectorAll('.appointment')].find(node => node.textContent!.includes(title))!
+
+it('fills month entries and bars with the members\' colors and outlines them once over', async () => {
+  clock()
+  range([timed(1, 'Dentist', '2026-10-16T09:30', '2026-10-16T10:15', { participantIds: [2] }),
+    timed(2, 'Cinema', '2026-10-16T18:00', '2026-10-16T19:00', { participantIds: [2, 1] }),
+    wholeDays(3, 'Holidays', '2026-10-19', '2026-10-21', { participantIds: [1, 2, 3] }),
+    timed(4, 'Unknown', '2026-10-22T18:00', '2026-10-22T19:00', { participantIds: [99] }),
+    timed(5, 'Breakfast', '2026-10-14T07:00', '2026-10-14T08:00', { participantIds: [1, 2] })])
+  renderAt('/calendar', true)
+  const month = await grid()
+  expect(fillOf(entryOf('Dentist', month))).toEqual([TEAL])
+  expect(entryOf('Dentist', month)).toHaveTextContent(/^10:30Dentist$/)
+  expect(fillOf(entryOf('Cinema', month))).toEqual([CORAL, TEAL])
+  expect(fillOf(entryOf('Holidays', month))).toEqual([CORAL, TEAL, AMBER])
+  expect(entryOf('Holidays', month)).toHaveClass('bar')
+  expect(entryOf('Holidays', month).textContent).toBe('Holidays')
+  expect((entryOf('Unknown', month) as HTMLElement).style.getPropertyValue('--fill')).toContain('#1e2a4a')
+  expect(entryOf('Breakfast', month)).toHaveClass('over')
+  expect((entryOf('Breakfast', month) as HTMLElement).style.getPropertyValue('--outline')).toBe(`linear-gradient(90deg, ${CORAL} 0% 50%, ${TEAL} 50% 100%)`)
+  expect(entryOf('Cinema', month)).not.toHaveClass('over')
+})
+
+it('outlines the part of a longer appointment that lies on past days', async () => {
+  clock('2026-10-20T08:00:00Z')
+  range([wholeDays(1, 'Holidays', '2026-10-15', '2026-10-21'), timed(2, 'Night shift', '2026-10-19T21:00', '2026-10-20T18:00')])
+  const month = renderAt('/calendar', true)
+  await grid()
+  const bars = [...document.querySelectorAll('.bar')].filter(node => node.textContent === 'Holidays')
+  expect(bars.map(node => node.classList.contains('over'))).toEqual([true, false])
+  month.unmount()
+
+  renderAt('/calendar?view=week')
+  const week = await screen.findByRole('group', { name: 'Week calendar' })
+  expect(within(week).getAllByRole('button', { name: /Night shift/ }).map(node => node.classList.contains('over'))).toEqual([true, false])
+  expect(within(week).getAllByRole('button', { name: /Holidays/ }).map(node => node.classList.contains('over'))).toEqual([true, false, false])
+})
+
+it('fills week blocks and all-day rows without initials and names everyone for assistive technology', async () => {
+  clock()
+  range([timed(1, 'Cinema', '2026-10-16T18:00', '2026-10-16T19:00', { participantIds: [1, 2] }),
+    timed(2, 'Dentist', '2026-10-13T09:00', '2026-10-13T10:00', { participantIds: [3] }),
+    wholeDays(3, 'Trip', '2026-10-17', '2026-10-17', { participantIds: [1, 2, 3] })])
+  renderAt('/calendar?view=week', true)
+  await screen.findByRole('group', { name: 'Week calendar' })
+  const block = button(/Cinema/)
+  expect(fillOf(block)).toEqual([CORAL, TEAL])
+  expect(block).toHaveTextContent(/^Cinema\d\d:\d\d–\d\d:\d\d$/)
+  expect(block).toHaveAccessibleName(/with Anna and Ben$/)
+  expect(button(/Dentist/)).toHaveClass('over')
+  expect(fillOf(button(/Trip/))).toEqual([CORAL, TEAL, AMBER])
+  expect(button(/Trip/)).toHaveAccessibleName(/with Anna and Ben and Leo$/)
+})
+
+it('names the members in the rows of the day panel and the agenda', async () => {
+  clock()
+  const items = [timed(1, 'Dentist', '2026-10-15T09:30', '2026-10-15T10:15', { participantIds: [2], location: 'Main Street 4' }),
+    timed(2, 'Cinema', '2026-10-15T18:00', '2026-10-15T19:00', { participantIds: [1, 2] }),
+    timed(3, 'Dinner', '2026-10-15T20:00', '2026-10-15T21:00', { participantIds: [1, 2, 3], location: 'Home' }),
+    wholeDays(4, 'Trip', '2026-10-15', '2026-10-17', { participantIds: [3], location: 'Hamburg' })]
+  range(items)
+  const page = renderAt('/calendar?date=2026-10-15')
+  await grid()
+  const notes = (scope: Element) => Object.fromEntries([...scope.querySelectorAll('.event-row')].map(row =>
+    [row.querySelector('.row-title')!.textContent, row.querySelector('.row-text .row-note')!.textContent]))
+  expect(notes(panel())).toEqual({ Dentist: 'Ben · Main Street 4', Cinema: 'Anna, Ben', Dinner: 'Whole family · Home', Trip: 'Leo · Hamburg' })
+  expect(within(panel()).getByRole('button', { name: /Trip/ })).toHaveTextContent('All day, until 17 October')
+  expect(within(panel()).getByRole('button', { name: /Dinner, with Anna and Ben and Leo, at Home/ })).toBeInTheDocument()
+  expect(fillOf(entryOf('Dinner', panel()))).toEqual([CORAL, TEAL, AMBER])
+  page.unmount()
+
+  renderAt('/calendar?view=agenda')
+  const agenda = await screen.findByRole('list', { name: 'Agenda' })
+  expect(notes(within(agenda).getAllByRole('listitem')[0])).toEqual({ Dentist: 'Ben · Main Street 4', Cinema: 'Anna, Ben',
+    Dinner: 'Whole family · Home', Trip: 'Leo · Hamburg, until 17 October' })
+})
+
 it('steps to the next day, also into a week that was not visible', async () => {
   clock()
   const load = range()
@@ -345,6 +426,130 @@ it('keeps the previous calendar while loading and ignores a late answer', async 
   expect(screen.queryByRole('button', { name: /Stale/ })).not.toBeInTheDocument()
 })
 
+const general = timed(50, 'Chimney sweep', '2026-10-15T10:00', '2026-10-15T11:00', { participantIds: [] })
+const inFamilyColor = (url: string, generalColor: string) => {
+  const account = { email: 'family@example.com', timeZone: 'Europe/Berlin', weatherPlace: null, generalColor }
+  return render(<MemoryRouter initialEntries={[url]}>
+    <AccountContext.Provider value={{ account, setAccount: () => undefined, reload: async () => undefined }}><CalendarPage /></AccountContext.Provider></MemoryRouter>)
+}
+
+it('shows general appointments in the family\'s color for them and says "General"', async () => {
+  clock()
+  range([general, timed(51, 'Bins', '2026-10-14T07:00', '2026-10-14T08:00', { participantIds: [] }),
+    timed(52, 'Delivery', '2026-10-14T12:00', '2026-10-14T13:00', { participantIds: [], location: 'Home' }),
+    timed(53, 'Dentist', '2026-10-14T18:00', '2026-10-14T19:00', { participantIds: [2] })])
+  let page = inFamilyColor('/calendar?day=open', 'teal')
+  const month = await grid()
+  expect(fillOf(entryOf('Chimney sweep', month))).toEqual([TEAL])
+  expect(entryOf('Bins', month)).toHaveClass('over')
+  expect((entryOf('Bins', month) as HTMLElement).style.getPropertyValue('--outline')).toBe(`linear-gradient(90deg, ${TEAL} 0% 100%)`)
+  const note = (name: RegExp) => within(panel()).getByRole('button', { name }).querySelector('.row-text .row-note')!.textContent
+  expect(within(panel()).getByRole('button', { name: /Delivery, general, at Home, ends in/ })).toHaveClass('running')
+  expect(note(/Delivery/)).toMatch(/^General · Home, ends in/)
+  expect(note(/Bins/)).toBe('General')
+  // The color is Ben's as well; the text tells them apart.
+  expect(fillOf(entryOf('Dentist', panel()))).toEqual([TEAL])
+  expect(note(/Dentist/)).toMatch(/^Ben/)
+  page.unmount()
+
+  page = inFamilyColor('/calendar?view=week', 'teal')
+  await screen.findByRole('group', { name: 'Week calendar' })
+  expect(fillOf(button(/Chimney sweep/))).toEqual([TEAL])
+  expect(button(/Chimney sweep/)).toHaveAccessibleName(/general$/)
+  page.unmount()
+
+  inFamilyColor('/calendar?view=agenda', 'graphite')
+  const agenda = await screen.findByRole('list', { name: 'Agenda' })
+  expect(fillOf(entryOf('Chimney sweep', agenda))).toEqual(['#1e2a4a'])
+  expect(entryOf('Chimney sweep', agenda)).toHaveTextContent('General')
+})
+
+it('marks days with general appointments after the members in the narrow month, narrow week, and compact weeks', async () => {
+  clock()
+  const events = [timed(1, 'Dentist', '2026-10-15T09:00', '2026-10-15T10:00', { participantIds: [1] }), general, { ...general, appointmentId: 54 },
+    timed(55, 'Bins', '2026-10-16T07:00', '2026-10-16T08:00', { participantIds: [] }),
+    timed(56, 'Bins', '2026-10-06T07:00', '2026-10-06T08:00', { participantIds: [] }), timed(57, 'Judo', '2026-10-06T15:00', '2026-10-06T16:00', { participantIds: [3] })]
+  range(events)
+  const dots = (scope: Element) => [...scope.querySelectorAll('.dot')].map(dot => dot.className)
+  let page = inFamilyColor('/calendar', 'sky')
+  await grid()
+  expect(dots(cell('2026-10-06').querySelector('.summary')!)).toEqual(['dot member-amber', 'dot member-sky'])
+  page.unmount()
+
+  setViewport(375)
+  page = inFamilyColor('/calendar', 'sky')
+  await grid()
+  expect(dots(dayButton('2026-10-15'))).toEqual(['dot member-coral', 'dot member-sky'])
+  expect(dayButton('2026-10-15')).toHaveAccessibleName('Thursday, 15 October 2026, 3 appointments for Anna, general')
+  expect(dots(dayButton('2026-10-16'))).toEqual(['dot member-sky'])
+  expect(dayButton('2026-10-16')).toHaveAccessibleName('Friday, 16 October 2026, 1 appointment, general')
+  page.unmount()
+
+  inFamilyColor('/calendar?view=week', 'sky')
+  await screen.findByRole('group', { name: 'Week calendar' })
+  expect(dots(dayButton('2026-10-15'))).toEqual(['dot member-coral', 'dot member-sky'])
+  expect(dayButton('2026-10-15')).toHaveAccessibleName(/3 appointments for Anna, general$/)
+})
+
+it('saves without participants as general and preselects nobody, also in a family with one member', async () => {
+  clock()
+  vi.mocked(familyApi.list).mockResolvedValue([anna])
+  range()
+  const create = vi.spyOn(calendarApi, 'create').mockResolvedValue(general)
+  renderAt('/calendar?date=2026-10-15')
+  await grid()
+  await userEvent.click(button('New appointment'))
+  const dialog = screen.getByRole('dialog')
+  const annaBox = within(dialog).getByRole('checkbox', { name: /Anna/ })
+  expect(annaBox).not.toBeChecked()
+  expect(within(dialog).getByText(/will be general/)).toBeInTheDocument()
+  await userEvent.click(annaBox)
+  expect(within(dialog).queryByText(/will be general/)).not.toBeInTheDocument()
+  await userEvent.click(annaBox)
+  await userEvent.type(within(dialog).getByRole('textbox', { name: 'Title' }), 'Chimney sweep')
+  await userEvent.click(button('Save', within(dialog)))
+  await waitFor(() => expect(create).toHaveBeenCalledWith(expect.objectContaining({ title: 'Chimney sweep', participantIds: [] })))
+})
+
+it('shows "General" in the details and assigns the appointment to a member', async () => {
+  clock()
+  setViewport(1440)
+  const load = range([general])
+  const update = vi.spyOn(calendarApi, 'update').mockImplementation(async () => {
+    const assigned = { ...general, participantIds: [2], version: 4 }
+    load.mockResolvedValue([assigned])
+    return assigned
+  })
+  renderAt('/calendar?date=2026-10-15')
+  await grid()
+  await userEvent.click(within(panel()).getByRole('button', { name: /Chimney sweep/ }))
+  expect(panel().querySelector('.detail-members')).toHaveTextContent(/^General$/)
+  await userEvent.click(button('Edit', within(panel())))
+  expect(within(panel()).getByText(/will be general/)).toBeInTheDocument()
+  await userEvent.click(within(panel()).getByRole('checkbox', { name: /Ben/ }))
+  await userEvent.click(button('Save', within(panel())))
+  await waitFor(() => expect(update).toHaveBeenCalledWith(50, expect.objectContaining({ participantIds: [2], version: 3 })))
+  const row = await within(panel()).findByRole('button', { name: /Chimney sweep, with Ben/ })
+  expect(fillOf(row)).toEqual([TEAL])
+})
+
+it('shows a color of general appointments changed by voice without losing the editor\'s input', async () => {
+  clock()
+  setViewport(1440)
+  range([general])
+  const account = { email: 'family@example.com', timeZone: 'Europe/Berlin', weatherPlace: null }
+  const get = vi.spyOn(accountApi, 'get').mockResolvedValue({ ...account, generalColor: 'graphite' })
+  render(<MemoryRouter initialEntries={['/calendar?date=2026-10-14&day=open']}><AccountProvider><CalendarPage /></AccountProvider></MemoryRouter>)
+  const month = await grid()
+  expect(fillOf(entryOf('Chimney sweep', month))).toEqual(['#1e2a4a'])
+  await userEvent.click(button('New appointment'))
+  await userEvent.type(title(), 'Haircut')
+  get.mockResolvedValue({ ...account, generalColor: 'teal' })
+  act(() => announceDataChanged())
+  await waitFor(() => expect(fillOf(entryOf('Chimney sweep', month))).toEqual([TEAL]))
+  expect(title()).toHaveValue('Haircut')
+})
+
 it('shows loading, a retryable error, and an empty period without an add button', async () => {
   const load = vi.spyOn(calendarApi, 'range').mockRejectedValueOnce(new Error('offline')).mockResolvedValue([])
   renderAt('/calendar?view=month&date=2026-11-03')
@@ -357,12 +562,21 @@ it('shows loading, a retryable error, and an empty period without an add button'
   expect(load).toHaveBeenCalledTimes(2)
 })
 
-it('directs a family without members to add the first one in the settings', async () => {
+it('lets a family without members plan general appointments and links to adding members', async () => {
+  clock()
   vi.mocked(familyApi.list).mockResolvedValue([])
-  range()
-  renderAt('/calendar')
-  expect(await screen.findByText(/Add a family member before planning/)).toBeInTheDocument()
-  expect(button('New appointment')).toBeDisabled()
+  range([general])
+  const create = vi.spyOn(calendarApi, 'create').mockResolvedValue(general)
+  renderAt('/calendar?date=2026-10-15')
+  await grid()
+  expect(within(panel()).getByRole('button', { name: /Chimney sweep, general/ })).toBeInTheDocument()
+  await userEvent.click(button('New appointment'))
+  const dialog = screen.getByRole('dialog', { name: 'New appointment' })
+  expect(within(dialog).getByRole('group', { name: 'Who' })).toHaveAccessibleDescription(/will be general/)
+  await userEvent.type(within(dialog).getByRole('textbox', { name: 'Title' }), 'Bins')
+  await userEvent.click(button('Save', within(dialog)))
+  await waitFor(() => expect(create).toHaveBeenCalledWith(expect.objectContaining({ title: 'Bins', participantIds: [] })))
+  expect(screen.getByText(/Add family members to assign appointments/)).toBeInTheDocument()
   await userEvent.click(screen.getByRole('link', { name: 'Go to Settings' }))
   expect(await screen.findByRole('heading', { name: 'Settings page' })).toBeInTheDocument()
 })
@@ -433,7 +647,7 @@ it('offers end date, repeat, location, and notes on demand and validates inline'
   await userEvent.selectOptions(within(dialog).getByRole('combobox', { name: 'Ends' }), 'count')
   await userEvent.clear(within(dialog).getByLabelText('Number of occurrences'))
   await userEvent.click(button('Save', within(dialog)))
-  for (const text of ['Enter a title.', 'The end cannot be before the start.', 'Choose at least one participant.',
+  for (const text of ['Enter a title.', 'The end cannot be before the start.',
     'Repeat every 1 to 99 times.', 'Choose at least one weekday.', 'Enter 1 to 730 occurrences.']) {
     expect(within(dialog).getByText(text)).toBeInTheDocument()
   }

@@ -5,6 +5,7 @@ import { IconButton } from '../components/IconButton'
 import { BackIcon, CheckIcon, ClockIcon, CloseIcon, EditIcon, EndDateIcon, NoteIcon, PinIcon, RepeatIcon, TrashIcon, UsersIcon } from '../components/Icons'
 import { MemberBadge } from './MemberMarkers'
 import { add, addMinutes, dateRangeLabel, diffDays, emptyInput, minutesBetween, scheduleChanged, shortDate, toInput, toPayload, weekdayNames, weekdayOf } from './dates'
+import { isGeneral } from './appearance'
 import { applyToSeries } from './series'
 import { validate, type Errors } from './validation'
 
@@ -250,7 +251,7 @@ export function AppointmentFlow({ target, members, container, onClose, onLeave, 
       {detail('Time', <ClockIcon />, <strong>{dateRangeLabel(event)}</strong>)}
       {event.recurring && detail('Repeat', <RepeatIcon />, repeatLabel(series?.recurrence ?? event.recurrence), 'repeat-note')}
       {detail('Participants', <UsersIcon />, <span className="detail-members">{participants.length
-        ? participants.map(member => <MemberBadge key={member.id} member={member} showName />) : 'No participants'}</span>)}
+        ? participants.map(member => <MemberBadge key={member.id} member={member} showName />) : isGeneral(event) ? 'General' : 'Unknown participants'}</span>)}
       {event.location && detail('Location', <PinIcon />, event.location)}
       {event.notes && detail('Notes', <NoteIcon />, event.notes, 'detail-notes')}
       {failure && <p role="alert" className="error-message">{failure}</p>}
@@ -272,7 +273,7 @@ export function AppointmentFlow({ target, members, container, onClose, onLeave, 
         <label className="field">End<input type="time" value={timeOf(draft.endAt)} onChange={e => patch({ endAt: `${dayOf(draft.endAt) || dayOf(draft.startAt)}T${e.target.value}` })} {...field('end')} />{!showEnd && fieldError('end')}</label>
         {showEnd && <label className="field">End date<input type="date" autoFocus={revealed === 'end'} value={dayOf(draft.endAt)}
           onChange={e => { open('end'); patch({ endAt: `${e.target.value}T${timeOf(draft.endAt)}` }) }} {...field('end')} />{fieldError('end')}</label>}</>}</div>
-      <fieldset className="participant-choices" aria-describedby={errors.participants ? 'error-participants' : undefined}>
+      <fieldset className="participant-choices" aria-describedby={isGeneral(draft) ? 'participants-hint' : undefined}>
         <legend>Who</legend>
         {members.map(member => {
           const chosen = draft.participantIds.includes(member.id)
@@ -281,7 +282,7 @@ export function AppointmentFlow({ target, members, container, onClose, onLeave, 
               onChange={e => patch({ participantIds: e.target.checked ? [...draft.participantIds, member.id] : draft.participantIds.filter(id => id !== member.id) })} />
             <MemberBadge member={member} showName />{chosen && <CheckIcon size={16} />}</label>
         })}
-        {fieldError('participants')}</fieldset>
+        {isGeneral(draft) && <small id="participants-hint" className="field-hint">Nobody chosen: the appointment will be general.</small>}</fieldset>
       <div className="form-extras">
         <label className="check-label"><input type="checkbox" checked={draft.allDay} onChange={e => toggleAllDay(e.target.checked)} /> All day</label>
         <span className="extra-buttons">

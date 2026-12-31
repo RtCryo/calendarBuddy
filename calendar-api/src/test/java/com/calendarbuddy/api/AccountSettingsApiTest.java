@@ -155,6 +155,51 @@ class AccountSettingsApiTest {
     }
 
     @Test
+    void storesTheColorOfGeneralAppointmentsPerAccount() throws Exception {
+        String path = "/api/account/general-color";
+        UUID family = UUID.randomUUID();
+        assertThat(call("PUT", path, null, "{\"color\":\"teal\"}").statusCode()).isEqualTo(401);
+        assertThat(account(family)).contains("\"generalColor\":\"graphite\"");
+        for (String color :
+                new String[] {
+                    "graphite", "indigo", "coral", "rose", "amber", "sky", "violet", "slate", "teal"
+                }) {
+            HttpResponse<String> reply = call("PUT", path, family, "{\"color\":\"" + color + "\"}");
+            assertThat(reply.statusCode()).as(color).isEqualTo(200);
+            assertThat(reply.body()).contains("\"generalColor\":\"" + color + "\"");
+        }
+        for (String body : new String[] {"{}", "{\"color\":\"pink\"}", "{\"color\":\"white\"}"}) {
+            HttpResponse<String> reply = call("PUT", path, family, body);
+            assertThat(reply.statusCode()).as(body).isEqualTo(400);
+            assertThat(reply.body()).contains("\"fieldErrors\":{\"color\":");
+        }
+        assertThat(account(family)).contains("\"generalColor\":\"teal\"");
+        assertThat(account(UUID.randomUUID())).contains("\"generalColor\":\"graphite\"");
+    }
+
+    @Test
+    void keepsGraphiteForGeneralAppointments() throws Exception {
+        UUID family = UUID.randomUUID();
+        assertThat(
+                        call(
+                                        "POST",
+                                        "/api/family-members",
+                                        family,
+                                        "{\"name\":\"Anna\",\"color\":\"graphite\"}")
+                                .statusCode())
+                .isEqualTo(400);
+        for (String body :
+                new String[] {
+                    colors("graphite", "teal", "white", "teal"),
+                    colors("gray", "graphite", "white", "teal"),
+                    colors("gray", "teal", "graphite", "teal"),
+                    colors("gray", "teal", "white", "graphite")
+                })
+            assertThat(call("PUT", COLORS, family, body).statusCode()).as(body).isEqualTo(400);
+        assertThat(account(family)).contains(DEFAULT_COLORS);
+    }
+
+    @Test
     void rejectsUnknownMissingAndSharedDayColorsAndKeepsTheStoredOnes() throws Exception {
         UUID family = UUID.randomUUID();
         call("PUT", COLORS, family, colors("gray", "teal", "white", "teal"));
