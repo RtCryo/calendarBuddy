@@ -2,7 +2,7 @@
 
 ## Why
 
-An appointment added on a phone does not appear on another open calendar until somebody uses that page. The tablet hangs on the wall as the family board, so nobody uses it for hours. The root change [`add-homebuddy-android`](../../../../openspec/changes/add-homebuddy-android/proposal.md) requires every product on the board to keep its visible page current by itself.
+An appointment added on a phone does not appear on another open calendar until somebody uses that page. The tablet hangs on the wall as the family board, so nobody uses it for hours. The root change [`add-homebuddy-android`](../../../../../openspec/changes/add-homebuddy-android/proposal.md) requires every product on the board to keep its visible page current by itself.
 
 ## What Changes
 
@@ -24,4 +24,4 @@ None.
 
 - `ui`: data loading of the calendar, the account, and the family list, and their tests.
 - API and database: no change. Each visible page sends a few more small requests per minute; hidden pages send none.
-- **Order:** independent of androidBuddy's [`add-android-app`](../../../../androidBuddy/openspec/changes/add-android-app/proposal.md).
+- **Order:** independent of androidBuddy's [`add-android-app`](../../../../../androidBuddy/openspec/changes/add-android-app/proposal.md).

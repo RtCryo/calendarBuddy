@@ -3,7 +3,7 @@
 ## ADDED Requirements
 
 ### Requirement: Open pages keep themselves current
-calendarBuddy implements the board readiness of the root capability [`homebuddy-android`](../../../../../../openspec/changes/add-homebuddy-android/specs/homebuddy-android/spec.md). While a signed-in page is visible, it SHALL read the data it shows again about every 60 seconds, and once when it becomes visible again. A hidden page SHALL NOT read. Reading again SHALL NOT close a dialog or the editor, lose typed input, or change the shown period, view, filter, or selected day. An appointment whose details or editor are already open SHALL keep what it showed when it was opened.
+calendarBuddy implements the board readiness of the root capability [`homebuddy-android`](../../../../../../../openspec/changes/add-homebuddy-android/specs/homebuddy-android/spec.md). While a signed-in page is visible, it SHALL read the data it shows again about every 60 seconds, and once when it becomes visible again. A hidden page SHALL NOT read. Reading again SHALL NOT close a dialog or the editor, lose typed input, or change the shown period, view, filter, or selected day. An appointment whose details or editor are already open SHALL keep what it showed when it was opened.
 
 When such a read fails, the page SHALL keep what it shows, without an error, and SHALL try again at the next occasion. A page that could not be loaded at all SHALL show its data once a later read succeeds. An older answer SHALL NOT replace a newer one.
 

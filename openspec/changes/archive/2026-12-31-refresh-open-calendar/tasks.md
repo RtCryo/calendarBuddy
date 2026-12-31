@@ -9,4 +9,4 @@
 ## 2. Completion
 
 - [x] 2.1 Run `npm run test`, `npm run lint`, and `npm run build` in `ui/`, and `openspec validate refresh-open-calendar --strict`. Verify that all pass.
-- [ ] 2.2 Archive the change, then open the pull request.
+- [x] 2.2 Archive the change, then open the pull request.
