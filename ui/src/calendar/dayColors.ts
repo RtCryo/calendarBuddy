@@ -8,10 +8,11 @@ export const tones: Record<string, string> = {
   white: '#ffffff', gray: '#eef2f6', indigo: '#e8e5fc', teal: '#e1eae7', coral: '#f7e6e2',
   rose: '#f6e4e8', amber: '#f0e8e0', sky: '#e2eaf1', violet: '#ebe6f2', slate: '#e5e7eb',
 }
-/** The member colors themselves, used for today's circle and the selected day's frame. */
+/** The member colors themselves, also used for today's circle and the selected day's frame, and graphite for general appointments. */
 export const solids: Record<string, string> = {
   indigo: '#4f46b8', teal: '#116653', coral: '#ad3d2d', rose: '#a53059', amber: '#895500',
   sky: '#216493', violet: '#70449a', slate: '#46556c',
+  graphite: '#1e2a4a',
 }
 export const backgroundKeys = ['white', 'gray', ...colors]
 

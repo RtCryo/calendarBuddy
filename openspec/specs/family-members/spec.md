@@ -63,7 +63,7 @@ The Family section of the `/settings` page SHALL list members with color marker,
 
 #### Scenario: Empty family
 - **WHEN** a user without members opens `/settings`
-- **THEN** the Family section explains that members are needed to plan appointments and offers Add member
+- **THEN** the Family section explains that members let the family assign appointments to a person, and offers Add member
 
 #### Scenario: Choose a color by keyboard
 - **WHEN** a user selects a member color using only the keyboard

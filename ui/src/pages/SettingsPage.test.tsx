@@ -1,8 +1,9 @@
-import { cleanup, render, screen, waitFor, within } from '@testing-library/react'
+import { act, cleanup, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { accountApi, calendarApi, familyApi, type Account } from '../api/calendar'
 import { AccountProvider } from '../account/AccountProvider'
+import { announceDataChanged } from '../voice/changes'
 import { SettingsPage } from './SettingsPage'
 
 const defaults = { past: 'gray', today: 'indigo', coming: 'white', selected: 'indigo' }
@@ -47,7 +48,7 @@ it('keeps the other sections when the account cannot be loaded, and retries', as
   const get = vi.spyOn(accountApi, 'get').mockRejectedValueOnce(new Error('offline')).mockRejectedValueOnce(new Error('offline')).mockResolvedValue(account)
   render(<AccountProvider><SettingsPage /></AccountProvider>)
   expect(await screen.findByText('Anna')).toBeInTheDocument()
-  expect(screen.getAllByRole('alert')).toHaveLength(3)
+  expect(screen.getAllByRole('alert')).toHaveLength(4)
   await userEvent.click(screen.getAllByRole('button', { name: 'Retry' })[0])
   expect(await screen.findByText('Europe/Berlin')).toBeInTheDocument()
   expect(get).toHaveBeenCalledTimes(3)
@@ -65,6 +66,60 @@ it('saves the pause after which the day closes and keeps the old one when that f
   await userEvent.selectOptions(select, 'Never')
   expect(await screen.findByRole('alert')).toHaveTextContent('could not be saved')
   expect(select).toHaveValue('120')
+})
+
+it('changes the color of general appointments with the keyboard and names the members who use a color', async () => {
+  const save = vi.spyOn(accountApi, 'setGeneralColor').mockRejectedValueOnce(new Error('offline')).mockResolvedValue({ ...account, generalColor: 'indigo' })
+  open()
+  const change = await screen.findByRole('button', { name: 'Change color for general appointments' })
+  const row = change.closest('li')!
+  expect(row).toHaveTextContent('General')
+  expect(row).toHaveTextContent('graphite')
+  expect(row.previousElementSibling).toHaveTextContent('Anna')
+  expect(within(row).getAllByRole('button')).toHaveLength(1)
+  change.focus()
+  await userEvent.keyboard('{Enter}')
+  const dialog = screen.getByRole('dialog', { name: 'Color for general appointments' })
+  expect(within(dialog).getAllByRole('radio').map(choice => (choice as HTMLInputElement).value))
+    .toEqual(['graphite', 'indigo', 'teal', 'coral', 'rose', 'amber', 'sky', 'violet', 'slate'])
+  expect(radio(/^Coral\s*Used by Anna$/)).toBeEnabled()
+  expect(radio('Graphite')).toBeChecked()
+  expect(radio('Graphite')).toHaveFocus()
+  await userEvent.keyboard('{ArrowRight}{Enter}')
+  expect(save).toHaveBeenCalledWith('indigo')
+  expect(await within(dialog).findByRole('alert')).toHaveTextContent('could not be saved')
+  expect(row).toHaveTextContent('graphite')
+  await userEvent.click(within(dialog).getByRole('button', { name: 'Save' }))
+  await waitFor(() => expect(row).toHaveTextContent('indigo'))
+  await waitFor(() => expect(change).toHaveFocus())
+})
+
+it('keeps a saved color when an older answer arrives after it', async () => {
+  vi.spyOn(accountApi, 'setGeneralColor').mockResolvedValue({ ...account, generalColor: 'indigo' })
+  open()
+  const change = await screen.findByRole('button', { name: 'Change color for general appointments' })
+  let answer!: (value: Account) => void
+  vi.mocked(accountApi.get).mockImplementationOnce(() => new Promise(resolve => { answer = resolve }))
+  act(() => announceDataChanged())
+  await userEvent.click(change)
+  await userEvent.click(radio('Indigo'))
+  await userEvent.click(button('Save'))
+  await waitFor(() => expect(change.closest('li')).toHaveTextContent('indigo'))
+  await act(async () => answer({ ...account, generalColor: 'graphite' }))
+  expect(change.closest('li')).toHaveTextContent('indigo')
+})
+
+it('offers the color of general appointments to a family without members, but graphite to nobody else', async () => {
+  vi.mocked(familyApi.list).mockResolvedValue([])
+  open({ ...account, generalColor: 'teal' })
+  expect(await screen.findByText('Members let you assign appointments to a person.')).toBeInTheDocument()
+  expect(button('Change color for general appointments').closest('li')).toHaveTextContent('teal')
+  await userEvent.click(button('Change color for general appointments'))
+  expect(radio('Teal')).toBeChecked()
+  await userEvent.click(button('Close'))
+  await userEvent.click(button('Add your first member'))
+  expect(screen.getAllByRole('radio')).toHaveLength(8)
+  expect(screen.queryByRole('radio', { name: 'Graphite' })).not.toBeInTheDocument()
 })
 
 it('saves a color for today and shows it as chosen', async () => {

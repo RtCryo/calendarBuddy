@@ -1,5 +1,38 @@
 # Changelog
 
+## [3.0.1](https://github.com/RtCryo/calendarBuddy/compare/v3.0.0...v3.0.1) (2026-12-30)
+
+
+### Bug fixes
+
+* **ui:** find the API again after its container got another address ([#73](https://github.com/RtCryo/calendarBuddy/issues/73)) ([f73b2c9](https://github.com/RtCryo/calendarBuddy/commit/f73b2c956418610b81e2c53b22521aa008370c6f))
+
+## [3.0.0](https://github.com/RtCryo/calendarBuddy/compare/v2.5.0...v3.0.0) (2026-12-30)
+
+
+### ⚠ BREAKING CHANGES
+
+* sign in through authBuddy and stay signed in ([#71](https://github.com/RtCryo/calendarBuddy/issues/71))
+
+### Features
+
+* sign in through authBuddy and stay signed in ([#71](https://github.com/RtCryo/calendarBuddy/issues/71)) ([f2dd809](https://github.com/RtCryo/calendarBuddy/commit/f2dd809350bc27aeab921f6428b9593e627dd008))
+
+## [2.5.0](https://github.com/RtCryo/calendarBuddy/compare/v2.4.0...v2.5.0) (2026-12-30)
+
+
+### Features
+
+* review new voice appointments before they are stored ([#69](https://github.com/RtCryo/calendarBuddy/issues/69)) ([c6867d9](https://github.com/RtCryo/calendarBuddy/commit/c6867d9ed869cacf689fe623deea1c941b4aa592))
+
+## [2.4.0](https://github.com/RtCryo/calendarBuddy/compare/v2.3.0...v2.4.0) (2026-12-30)
+
+
+### Features
+
+* allow appointments without participants ([#68](https://github.com/RtCryo/calendarBuddy/issues/68)) ([3aa74b3](https://github.com/RtCryo/calendarBuddy/commit/3aa74b357a134c3f478b13a4cdce0f31b310db1a))
+* show appointments in the colors of their members ([#66](https://github.com/RtCryo/calendarBuddy/issues/66)) ([edc910a](https://github.com/RtCryo/calendarBuddy/commit/edc910af113cdd38b4e1fd347e131579a3ea2494))
+
 ## [2.3.0](https://github.com/RtCryo/calendarBuddy/compare/v2.2.0...v2.3.0) (2026-12-29)
 
 

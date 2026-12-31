@@ -9,4 +9,5 @@
     <include file="classpath:/db/changelog/changes/005-add-weather-place.xml"/>
     <include file="classpath:/db/changelog/changes/006-add-day-colors.xml"/>
     <include file="classpath:/db/changelog/changes/007-add-day-panel-seconds.xml"/>
+    <include file="classpath:/db/changelog/changes/008-add-general-color.xml"/>
 </databaseChangeLog>

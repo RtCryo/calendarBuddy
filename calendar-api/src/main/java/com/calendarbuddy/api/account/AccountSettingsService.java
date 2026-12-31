@@ -9,11 +9,15 @@ import java.util.UUID;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-/** Reads and changes the settings a family shares: the weather place, day colors, and day panel. */
+/** Reads and changes the settings a family shares: the weather place, colors, and day panel. */
 @Service
 public class AccountSettingsService {
     private static final Set<String> MEMBER_COLORS =
             Set.of("indigo", "teal", "coral", "rose", "amber", "sky", "violet", "slate");
+
+    /** The default color of general appointments, which members and days cannot have. */
+    public static final String GRAPHITE = "graphite";
+
     private static final int MAX_PLACE_NAME = 200;
 
     private final AccountRepository accounts;
@@ -62,6 +66,21 @@ public class AccountSettingsService {
         }
         Account account = find(id);
         account.setDayPanelSeconds(seconds);
+        return account;
+    }
+
+    /** The effective color of appointments without participants. */
+    public static String generalColor(Account account) {
+        return account.getGeneralColor() == null ? GRAPHITE : account.getGeneralColor();
+    }
+
+    @Transactional
+    public Account setGeneralColor(UUID id, String color) {
+        if (color == null || !(color.equals(GRAPHITE) || MEMBER_COLORS.contains(color))) {
+            FieldErrorsException.throwIfAny(Map.of("color", "Choose graphite or a member color"));
+        }
+        Account account = find(id);
+        account.setGeneralColor(color);
         return account;
     }
 

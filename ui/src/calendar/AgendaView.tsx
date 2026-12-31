@@ -4,7 +4,7 @@ import { EventList } from './EventRow'
 import { eventsOn } from './layout'
 import type { ViewProps } from './viewProps'
 
-export function AgendaView({ days, members, events, today, now, selected, onSelect, onOpen }: ViewProps & { days: string[] }) {
+export function AgendaView({ days, members, generalColor, events, today, now, selected, onSelect, onOpen }: ViewProps & { days: string[] }) {
   const groups = days.map(day => ({ day, items: eventsOn(events, day) })).filter(group => group.items.length > 0)
   return <div className="agenda-list surface" role="list" aria-label="Agenda">{groups.map(({ day, items }) =>
     <section key={day} role="listitem" className={`agenda-day ${dayState(day, today, selected)}`} aria-labelledby={`agenda-${day}`}>
@@ -15,6 +15,6 @@ export function AgendaView({ days, members, events, today, now, selected, onSele
           {day === today ? <span className="today-word">Today</span>
             : <span className="agenda-weekday">{fullDate(day).slice(0, 3)}{day.endsWith('-01') && ` ${dayMonth(day).split(' ')[1].slice(0, 3)}`}</span>}
         </button></h2>
-      <EventList line events={items} day={day} today={today} now={now} members={members} onOpen={event => onOpen(event, day)} />
+      <EventList line events={items} day={day} today={today} now={now} members={members} generalColor={generalColor} onOpen={event => onOpen(event, day)} />
     </section>)}</div>
 }

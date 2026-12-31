@@ -4,11 +4,13 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.temporal.ChronoUnit;
 import java.util.List;
+import java.util.Set;
 
 /**
  * Applies the changes made to one occurrence to the whole series, with the same results as the UI's
  * {@code series.ts}; {@code shared/series-cases.json} tests both. Unchanged fields keep the series'
- * own values, so editing the title of a later occurrence never moves the series start.
+ * own values, so editing the title of a later occurrence never moves the series start, and the
+ * individual participants of one occurrence do not become those of the series.
  */
 public final class SeriesEdit {
     private SeriesEdit() {}
@@ -63,7 +65,9 @@ public final class SeriesEdit {
                 endAt,
                 startDate,
                 endDate,
-                draft.participantIds(),
+                Set.copyOf(original.participantIds()).equals(Set.copyOf(draft.participantIds()))
+                        ? series.participantIds()
+                        : draft.participantIds(),
                 draft.recurrence());
     }
 
