@@ -1,5 +1,12 @@
 # Changelog
 
+## [3.1.0](https://github.com/RtCryo/calendarBuddy/compare/v3.0.2...v3.1.0) (2026-12-31)
+
+
+### Features
+
+* **ui:** refresh an open calendar ([#76](https://github.com/RtCryo/calendarBuddy/issues/76)) ([27fce6a](https://github.com/RtCryo/calendarBuddy/commit/27fce6abc23064573d941c67dc5c2ffb39af8e48))
+
 ## [3.0.2](https://github.com/RtCryo/calendarBuddy/compare/v3.0.1...v3.0.2) (2026-12-31)
 
 
