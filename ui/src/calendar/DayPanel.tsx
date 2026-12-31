@@ -13,10 +13,12 @@ const FADE_AFTER = 3000
  * The selected day beside or below the calendar. Pressing it shows the close button, which fades
  * out again; it stays reachable by keyboard.
  */
-export function DayPanel({ day, today, now, members, generalColor, events, ready, onStep, onClose, onOpen }: {
+export function DayPanel({ day, today, now, members, generalColor, events, ready, sheet = false, onStep, onClose, onOpen }: {
   day: string; today: string; now: string; members: Member[]; generalColor: string; events: Appointment[]
   /** False while the day's appointments are not loaded yet. */
   ready: boolean
+  /** In the sheet the close button is always visible. */
+  sheet?: boolean
   onStep: (day: string) => void
   onClose: () => void
   onOpen: (event: Appointment) => void
@@ -40,9 +42,9 @@ export function DayPanel({ day, today, now, members, generalColor, events, ready
     }}>
     <header className="day-header">
       <Stepper label="Day" previousLabel="Previous day" nextLabel="Next day" onPrevious={() => onStep(add(day, -1))} onNext={() => onStep(add(day, 1))} />
-      <div className="day-title"><h2 tabIndex={-1} data-panel-heading>{shortDate(day)}</h2>
+      <div className="day-title"><h2 id="day-title" tabIndex={-1} data-panel-heading>{shortDate(day)}</h2>
         <p>{relativeDay(day, today)}, {count}</p></div>
-      <IconButton label="Close day" icon={<CloseIcon />} className={`quiet day-close${shown ? '' : ' faded'}`} onClick={onClose} />
+      <IconButton label="Close day" icon={<CloseIcon />} className={`quiet day-close${shown || sheet ? '' : ' faded'}`} onClick={onClose} />
     </header>
     <div className="panel-scroll">
       {ready && (list.length

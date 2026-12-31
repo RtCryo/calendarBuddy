@@ -34,11 +34,13 @@ const timeOf = (value: string | null) => (value ?? '').split('T')[1] ?? ''
  * Details, editor, and follow-up steps of one appointment. It knows nothing about its container:
  * the day panel renders it in place of the day, the dialog below the breakpoint.
  */
-export function AppointmentFlow({ target, members, container, onClose, onLeave, onDirtyChange, onReadingChange, onSaved, onChanged, onReload }: {
+export function AppointmentFlow({ target, members, container, onClose, onDismiss, onLeave, onDirtyChange, onReadingChange, onSaved, onChanged, onReload }: {
   target: FlowTarget
   members: Member[]
   container: 'panel' | 'dialog'
   onClose: () => void
+  /** In the sheet, Escape on the details closes the sheet instead of going back to the day. */
+  onDismiss?: () => void
   /** Leaves the current step through `action`, after asking when unsaved input would be lost. */
   onLeave: (action: () => void) => void
   onDirtyChange: (dirty: boolean) => void
@@ -236,7 +238,12 @@ export function AppointmentFlow({ target, members, container, onClose, onLeave, 
   </>
 
   return <div ref={root} className={`flow flow-${container}`}
-    onKeyDown={container === 'panel' ? e => { if (e.key === 'Escape') { e.stopPropagation(); back() } } : undefined}>
+    onKeyDown={container === 'panel' ? e => {
+      if (e.key !== 'Escape') return
+      e.stopPropagation()
+      if (step === 'details' && onDismiss) onDismiss()
+      else back()
+    } : undefined}>
     <header className="flow-header">
       {container === 'panel' && <IconButton label="Back" icon={<BackIcon />} className="quiet" onClick={back} />}
       <div className="flow-title">

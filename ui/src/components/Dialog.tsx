@@ -6,9 +6,16 @@ const focusable = 'a[href],button:not([disabled]),input:not([disabled]),select:n
  * Modal dialog shared by the member and appointment editors. It traps Tab, closes on Escape,
  * and returns focus to the opener (or to the page heading when the opener no longer exists).
  */
-export function Dialog({ labelledBy, onClose, className = '', children }: {
+export function Dialog({ labelledBy, onClose, onBackdrop, className = '', backdropClassName = '', layer = false, children }: {
   labelledBy: string; onClose: () => void; className?: string; children: ReactNode
+  /** Given by a dialog that only shows something: a press beside the card. */
+  onBackdrop?: () => void
+  backdropClassName?: string
+  /** A sheet or menu that the page may close by itself, unlike a dialog that waits for an answer. */
+  layer?: boolean
 }) {
+  // A selection dragged out of the card ends on the backdrop, but did not start there.
+  const pressedOutside = useRef(false)
   const card = useRef<HTMLElement>(null)
   const opener = useRef<HTMLElement | null>(document.activeElement as HTMLElement | null)
   const close = useRef(onClose)
@@ -20,8 +27,11 @@ export function Dialog({ labelledBy, onClose, className = '', children }: {
     if (node && !node.contains(document.activeElement)) (node.querySelector<HTMLElement>('[autofocus],input,select,textarea') ?? node).focus()
     return () => {
       setTimeout(() => {
-        if (origin?.isConnected) origin.focus()
-        else document.querySelector<HTMLElement>('[data-focus-fallback]')?.focus()
+        // Still there: React only ran the effect again, so the dialog keeps the focus.
+        if (node?.isConnected) return
+        // Something that covers the page, such as the idle screen, keeps the focus it has taken.
+        const target = origin?.isConnected ? origin : document.querySelector<HTMLElement>('[data-focus-fallback]')
+        if (!target?.closest('[inert]')) target?.focus()
       }, 0)
     }
   }, [])
@@ -37,8 +47,10 @@ export function Dialog({ labelledBy, onClose, className = '', children }: {
     else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first.focus() }
   }
 
-  return <div className="dialog-backdrop" onKeyDown={onKeyDown}>
-    <section ref={card} role="dialog" aria-modal="true" aria-labelledby={labelledBy} tabIndex={-1} className={`dialog-card ${className}`.trim()}>
+  return <div className={`dialog-backdrop ${backdropClassName}`.trim()} onKeyDown={onKeyDown}
+    onPointerDown={event => { pressedOutside.current = event.target === event.currentTarget }}
+    onClick={event => { if (pressedOutside.current && event.target === event.currentTarget) onBackdrop?.() }}>
+    <section ref={card} role="dialog" aria-modal="true" aria-labelledby={labelledBy} tabIndex={-1} data-layer={layer || undefined} className={`dialog-card ${className}`.trim()}>
       {children}
     </section>
   </div>

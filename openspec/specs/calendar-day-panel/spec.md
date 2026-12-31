@@ -6,11 +6,15 @@ Shows the selected day next to or below the calendar and lets the user read, add
 ## Requirements
 
 ### Requirement: The selected day is shown with the calendar
-The calendar page SHALL show the selected day in a panel beside the calendar on viewports wider than 1200 px and below it otherwise. The panel SHALL be omitted in the agenda view at 1200 px or less and in the week view at 680 px or less, where the view shows the day itself. On viewports wider than 1200 px, the calendar and the panel SHALL reach to the lower end of the window when its height allows it. The panel SHALL name the date, say whether it is today or how many days it is away, give the number of appointments, and offer the previous and next day. It SHALL list all-day appointments first and then timed ones by start, each with start and end, title, location if any, and participants. For today, it SHALL mark the current time between past appointments and those that are running or still to come, make past ones less prominent, say for a running one that ends today how long it still lasts, and say how long it is until the next one. A running timed appointment SHALL be darker from the left by the share of its time that has passed; all-day appointments SHALL NOT show a passed share. Without appointments it SHALL say that nothing is planned.
+The calendar page SHALL show the selected day in a panel beside the calendar on viewports wider than 1200 px and in a sheet that slides in over the calendar from the right otherwise. What this capability says about the panel SHALL also apply to the sheet unless it says otherwise. The panel SHALL be omitted in the agenda view at 1200 px or less and in the week view at 680 px or less, where the view shows the day itself. On viewports wider than 1200 px, the calendar and the panel SHALL reach to the lower end of the window when its height allows it. The panel SHALL name the date, say whether it is today or how many days it is away, give the number of appointments, and offer the previous and next day. It SHALL list all-day appointments first and then timed ones by start, each with start and end, title, location if any, and participants. For today, it SHALL mark the current time between past appointments and those that are running or still to come, make past ones less prominent, say for a running one that ends today how long it still lasts, and say how long it is until the next one. A running timed appointment SHALL be darker from the left by the share of its time that has passed; all-day appointments SHALL NOT show a passed share. Without appointments it SHALL say that nothing is planned.
 
 #### Scenario: Select a day
 - **WHEN** a user activates 16 October in the month view
 - **THEN** 16 October is marked as selected and the panel lists its appointments
+
+#### Scenario: Select a day on the tablet
+- **WHEN** a user activates 16 October in the month view at 1200 px or less
+- **THEN** a sheet with the day's appointments slides in from the right, the left part of the calendar stays visible, and the page neither scrolls nor grows
 
 #### Scenario: Next day in another month
 - **WHEN** 31 October is selected and the user activates the next day
@@ -59,22 +63,22 @@ While the editor in the panel has unsaved changes, selecting another day or appo
 - **THEN** the next month is shown and the editor keeps its input
 
 ### Requirement: The day can be closed
-Pressing the day panel SHALL show a close button at its top right. The button SHALL fade out about three seconds after the last interaction with the panel and SHALL NOT react to pointers while invisible. It SHALL always be reachable by keyboard and assistive technology and SHALL be visible while it has focus or the pointer is on it. Escape in the day's list SHALL close the day too. A closed day SHALL be replaced by the time and weather, and selecting any day SHALL show the panel's day again. The day SHALL be closed until the user selects one, also when a link names a date without saying that the day is open. Selecting a day, Today, and saving an appointment SHALL open it. Where the panel is omitted, the day the view shows SHALL stay selected. The close button SHALL NOT appear in details or the editor. Switching to the agenda SHALL close the day, because it lists the days itself; switching to the month or week view SHALL keep it as it is.
+On viewports wider than 1200 px, pressing the day panel SHALL show a close button at its top right. The button SHALL fade out about three seconds after the last interaction with the panel and SHALL NOT react to pointers while invisible. It SHALL always be reachable by keyboard and assistive technology and SHALL be visible while it has focus or the pointer is on it. Escape in the day's list SHALL close the day too. In the sheet, the close button SHALL always be visible. In the panel, a closed day SHALL be replaced by the time and weather, and selecting any day SHALL show the panel's day again; closing the sheet SHALL show the calendar. The day SHALL be closed until the user selects one, also when a link names a date without saying that the day is open. Selecting a day and saving an appointment SHALL open it, and on viewports wider than 1200 px so SHALL Today. Where the panel is omitted, the day the view shows SHALL stay selected. The close button SHALL NOT appear in details or the editor. Switching to the agenda SHALL close the day, because it lists the days itself; switching to the month or week view SHALL keep it as it is.
 
 #### Scenario: Close the day
-- **WHEN** a user presses the panel and then the close button
+- **WHEN** a user presses the panel on a wide viewport and then the close button
 - **THEN** the day disappears, the current time and weather take its place, and no day is marked as selected
 
 #### Scenario: Open the calendar
 - **WHEN** a user opens `/calendar`
-- **THEN** the time and weather are shown and no day is marked as selected
+- **THEN** no day is marked as selected; a wide viewport shows the time and weather in the panel, and a smaller one shows the calendar alone
 
 #### Scenario: Open the agenda
 - **WHEN** a user switches to the agenda on a wide viewport
 - **THEN** the time and weather are shown beside the list, and activating a date shows that day
 
 #### Scenario: Button fades out
-- **WHEN** a user presses the panel and does nothing for a few seconds
+- **WHEN** a user presses the panel on a wide viewport and does nothing for a few seconds
 - **THEN** the close button fades out and the day stays open
 
 #### Scenario: Keyboard only
@@ -101,10 +105,10 @@ The header of the selected day SHALL show the previous and next day as one contr
 - **THEN** both texts are fully readable
 
 ### Requirement: The day gives way to the time and weather after a pause
-When the panel shows the day's list or an appointment's details, or those details are open in a dialog beside the panel, and the user does not click, touch, type, or scroll on the page for the time the family chose, the day SHALL close as if the user had closed it, without adding a step to the browser history. Moving the mouse alone SHALL NOT count as use. Details SHALL close together with the day. Nothing SHALL close while the editor, a follow-up step such as a delete confirmation, or any other dialog is open, and never when the family turned this off. Where the panel is omitted, nothing SHALL change. Focus that was inside the panel SHALL move to the time.
+On viewports wider than 1200 px, when the panel shows the day's list or an appointment's details, and the user does not click, touch, type, or scroll on the page for the time the family chose, the day SHALL close as if the user had closed it, without adding a step to the browser history. Moving the mouse alone SHALL NOT count as use. Details SHALL close together with the day. Nothing SHALL close while the editor, a follow-up step such as a delete confirmation, or any other dialog is open, and never when the family turned this off. Smaller viewports SHALL follow the idle screen of `weather-clock` instead, which uses the same pause. Focus that was inside the panel SHALL move to the time.
 
 #### Scenario: Leave the day open
-- **WHEN** the chosen time is 60 seconds and a user opens a day and does nothing for 60 seconds
+- **WHEN** the chosen time is 60 seconds and a user opens a day on a wide viewport and does nothing for 60 seconds
 - **THEN** the time and weather replace the day
 
 #### Scenario: Keep using the page
@@ -126,3 +130,40 @@ When the panel shows the day's list or an appointment's details, or those detail
 #### Scenario: Turned off
 - **WHEN** the family chose never
 - **THEN** the day stays open until the user closes it
+
+### Requirement: The day's sheet closes easily and keeps input
+At 1200 px or less, activating a day SHALL open a modal sheet at the right edge over the full height of the window. It SHALL be at most 440 px wide, SHALL leave a strip of the calendar visible at its left at every width, and SHALL scroll inside. With reduced motion it SHALL appear without sliding. Details, editor, and their follow-up steps SHALL replace the day in the same sheet and SHALL offer a way back to it; opened without a day, as in the agenda or with "New appointment", they SHALL use the same sheet, and closing them SHALL show the calendar.
+
+While the sheet shows the day or an appointment's details, a press outside it, its close button, and Escape SHALL close it, and the press SHALL NOT activate what lies under it. While the editor or a follow-up step is shown, a press outside SHALL do nothing.
+
+The system's or browser's Back SHALL undo one step: from details or the editor to the day, or to the calendar when there was no day, and from the day to the calendar. With unsaved input it SHALL ask whether to discard the changes first, and declining SHALL keep the editor with its input. Moving to the previous or next day SHALL NOT add a step. After the sheet was closed in any way, Back SHALL NOT open it again. The calendar SHALL show the same period, view, and filter as before the day was opened, except after saving an appointment outside that period, whose week SHALL be shown.
+
+The voice button SHALL stay visible and usable while the sheet shows a day or details, pressing it SHALL NOT close the sheet, and all content of the sheet SHALL be movable out from under it.
+
+#### Scenario: Press outside
+- **WHEN** the sheet shows a day and the user presses another day at the left of the sheet
+- **THEN** the sheet closes, and the other day is not opened by this press
+
+#### Scenario: Back closes the day
+- **WHEN** a user opens a day, moves to the next day three times, and uses Back once
+- **THEN** the sheet is closed and the calendar is shown
+
+#### Scenario: Back from an appointment
+- **WHEN** a user opens an appointment from the day's list and uses Back
+- **THEN** the sheet shows the day, and Back again shows the calendar
+
+#### Scenario: Back while typing
+- **WHEN** a user has typed a title in the editor and uses Back
+- **THEN** the UI asks whether to discard the changes, and declining keeps the editor with the title
+
+#### Scenario: Press outside the editor
+- **WHEN** a user has typed a title and presses outside the sheet
+- **THEN** the editor stays open with its input
+
+#### Scenario: Back after closing
+- **WHEN** a user opens a day, closes it with a press outside, and uses Back
+- **THEN** the day does not open again
+
+#### Scenario: Assistant shows a day
+- **WHEN** the voice assistant opens a day during a conversation
+- **THEN** the sheet shows the day, and the conversation can be stopped with the voice button

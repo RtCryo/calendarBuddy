@@ -20,7 +20,7 @@ export function DayPanelSection() {
   }
 
   return <section className="surface settings-section" aria-labelledby="panel-heading">
-    <header><div><h2 id="panel-heading">Day panel</h2><p>An unused day gives way to the time and weather.</p></div></header>
+    <header><div><h2 id="panel-heading">Day panel</h2><p>An unused day, or on small screens the unused calendar, gives way to the time and weather.</p></div></header>
     {!account ? <SectionError message="The day panel setting could not be loaded." />
       : <label className="field">Show time and weather after
         <select value={saving ?? stored} disabled={saving !== null} onChange={event => void save(Number(event.target.value))}>
