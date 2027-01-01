@@ -28,4 +28,4 @@ None.
 
 - UI only; API and data stay the same. The month loads four to six weeks instead of five.
 - The bar places the voice button with new properties of voiceBuddy, which also says when a conversation begins and ends (`enliven-voice-button`), so voiceBuddy is released first. With an older voiceBuddy the button stands off the middle of the bar.
-- Part of the root change [`improve-calendar-on-tablet`](https://github.com/RtCryo/homeBuddy/blob/main/openspec/changes/improve-calendar-on-tablet/proposal.md).
+- Part of the root change `improve-calendar-on-tablet`.
