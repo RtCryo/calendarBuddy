@@ -122,7 +122,7 @@ Collapsed, the sidebar is 72 px wide at every width above 680 px. A product may 
 
 ## Focus and motion
 
-- Links, buttons, fields, and everything with a `tabindex` show `--focus-outline` with a 2 px offset on `:focus-visible`. When a hidden native input lies in a visible choice, the choice shows the outline.
+- Links, buttons, fields, and everything with a `tabindex` show `--focus-outline` with a 2 px offset on `:focus-visible`. When a hidden native input lies in a visible choice, the choice shows the outline. One exception: the time on the time and weather screen, which takes the focus by itself, shows the outline only after the Tab key has been pressed there.
 - Where a container would cut the outline, it lies inside instead (offset -3 px). On an accent background it is white.
 - The outline is never removed and never covered by a neighbor.
 - Buttons, icon buttons, and navigation links change background and outline color in `--motion-fast` with `ease`, only under `prefers-reduced-motion: no-preference`.

@@ -417,6 +417,14 @@ it.each(['', '?view=week', '?view=agenda'])('appears after the pause in /calenda
   expect(within(idle()!).getByRole('button', { name: /show the calendar/ })).toHaveFocus()
 })
 
+it('marks the time and weather for a focus outline only once Tab is pressed there', async () => {
+  await open()
+  await later(61000)
+  expect(idle()).not.toHaveAttribute('data-tabbed')
+  await userEvent.tab()
+  expect(idle()).toHaveAttribute('data-tabbed')
+})
+
 it('does not appear during a conversation, but after the pause that follows it', async () => {
   await open()
   act(() => announceConversation(true))

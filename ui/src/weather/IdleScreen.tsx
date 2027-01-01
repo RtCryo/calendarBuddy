@@ -17,6 +17,8 @@ export function IdleScreen({ now, place, forecast, settled, onHide }: {
   const t = useTexts()
   const show = useRef<HTMLButtonElement>(null)
   const [choosing, setChoosing] = useState(false)
+  // The focus outline would frame the time on a board nobody has touched yet, so it waits for the Tab key.
+  const [tabbed, setTabbed] = useState(false)
   useEffect(() => { show.current?.focus() }, [])
   // Escape also when the focus has left the screen for the page itself.
   const hide = useRef(onHide)
@@ -32,8 +34,10 @@ export function IdleScreen({ now, place, forecast, settled, onHide }: {
   const range = forecast ? todayText(temperaturesOn(forecast, now.slice(0, 10)), t) : ''
   return <>
     <div className="idle-screen" role="region" aria-label={t.weather.timeAndWeather}
+      data-tabbed={tabbed || undefined}
       onClick={event => { if (!(event.target as HTMLElement).closest('a,button:not(.idle-show)')) onHide() }}
       onKeyDown={event => {
+        if (event.key === 'Tab') setTabbed(true)
         if (event.key === 'Escape' || (event.key === 'Enter' && event.target === event.currentTarget)) { event.stopPropagation(); onHide() }
       }}>
       <button ref={show} type="button" className="idle-show">

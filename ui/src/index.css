@@ -406,6 +406,7 @@ html { scrollbar-gutter:stable; } * { box-sizing:border-box; } body { min-width:
 /* Time and weather over the whole window. */
 .idle-screen { position:fixed; inset:0; z-index:8; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:8px; overflow:auto; background:var(--color-primary-dark); padding:16px 16px 164px; color:white; text-align:center; cursor:pointer; }
 .idle-screen :focus-visible { outline-color:white; }
+.idle-screen:not([data-tabbed]) .idle-show:focus-visible { outline:none; }
 .idle-screen p { margin:0; }
 .idle-show { border:0; border-radius:var(--radius-card); background:transparent; padding:0 8px; color:white; }
 .idle-time { display:block; font-size:clamp(72px,min(35vw,45vh),270px); font-weight:700; font-variant-numeric:tabular-nums; letter-spacing:-.04em; line-height:1; }
