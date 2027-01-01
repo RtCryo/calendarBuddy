@@ -29,5 +29,5 @@
 
 - [x] 5.1 Run `npm run test`, `npm run lint`, and `npm run build` in `ui`, and `./mvnw verify` in `calendar-api`. Verify that all pass.
 - [x] 5.2 With the owner's consent, run the local stack and go through the German calendar, editor, settings, menu, and time and weather at 360, 601, 961, 1200, and 1440 px. Verify the requirement "German texts fit", and compare the English pages with their state before the change.
-- [ ] 5.3 Give the owner the list of German texts beside the English ones. Verify that the owner has approved it or that the corrections are in.
+- [x] 5.3 Give the owner the list of German texts beside the English ones. Verify that the owner has approved it or that the corrections are in.
 - [x] 5.4 In the root repository, on a branch of its own, change the sentence about UI copy in `CLAUDE.md`, so that it allows the languages a service's design system names besides English. Verify that it agrees with `ui/DESIGN_SYSTEM.md`, and name the relaxed copy rule to the other products in the pull request.
