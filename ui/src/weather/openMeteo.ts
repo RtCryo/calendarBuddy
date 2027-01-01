@@ -1,4 +1,6 @@
 import type { WeatherPlace } from '../api/calendar'
+import type { Texts } from '../i18n/en'
+import type { Language } from '../i18n/language'
 
 /**
  * Weather from Open-Meteo, requested by the browser itself. These requests use `fetch` and never
@@ -18,16 +20,16 @@ async function read<T>(url: string, params: Record<string, string>): Promise<T> 
 }
 
 export type Condition = 'sun' | 'partly' | 'cloud' | 'fog' | 'drizzle' | 'rain' | 'snow' | 'storm'
-const codes: [number[], Condition, string][] = [
-  [[0], 'sun', 'Clear'], [[1], 'sun', 'Mostly clear'], [[2], 'partly', 'Partly cloudy'], [[3], 'cloud', 'Overcast'],
-  [[45, 48], 'fog', 'Fog'], [[51, 53, 55], 'drizzle', 'Drizzle'], [[56, 57], 'drizzle', 'Freezing drizzle'],
-  [[61, 63, 65], 'rain', 'Rain'], [[66, 67], 'rain', 'Freezing rain'], [[71, 73, 75, 77], 'snow', 'Snow'],
-  [[80, 81, 82], 'rain', 'Rain showers'], [[85, 86], 'snow', 'Snow showers'], [[95, 96, 99], 'storm', 'Thunderstorm'],
+const codes: [number[], Condition, keyof Texts['weather']['conditions']][] = [
+  [[0], 'sun', 'clear'], [[1], 'sun', 'mostlyClear'], [[2], 'partly', 'partlyCloudy'], [[3], 'cloud', 'overcast'],
+  [[45, 48], 'fog', 'fog'], [[51, 53, 55], 'drizzle', 'drizzle'], [[56, 57], 'drizzle', 'freezingDrizzle'],
+  [[61, 63, 65], 'rain', 'rain'], [[66, 67], 'rain', 'freezingRain'], [[71, 73, 75, 77], 'snow', 'snow'],
+  [[80, 81, 82], 'rain', 'rainShowers'], [[85, 86], 'snow', 'snowShowers'], [[95, 96, 99], 'storm', 'thunderstorm'],
 ]
-/** A WMO weather code as an icon and a text, or null for a code we do not know. */
+/** A WMO weather code as an icon and the key of its text, or null for a code we do not know. */
 export function condition(code: number) {
   const found = codes.find(([list]) => list.includes(code))
-  return found ? { icon: found[1], text: found[2] } : null
+  return found ? { icon: found[1], key: found[2] } : null
 }
 
 export type Forecast = {
@@ -92,6 +94,6 @@ export async function loadForecast(place: WeatherPlace, timeZone: string): Promi
 
 export type PlaceResult = { id: number; name: string; latitude: number; longitude: number; admin1?: string; country?: string }
 
-export async function searchPlaces(name: string) {
-  return (await read<{ results?: PlaceResult[] }>(SEARCH, { name, count: '5', language: 'en' })).results ?? []
+export async function searchPlaces(name: string, language: Language) {
+  return (await read<{ results?: PlaceResult[] }>(SEARCH, { name, count: '5', language })).results ?? []
 }

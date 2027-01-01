@@ -18,7 +18,7 @@ Data tables, numbered pagination, the detail panel at the side, and the file dro
 - Color is never the only carrier of a meaning: text, a symbol, or an accessible name says it too.
 - Unambiguous actions are icons; main actions and choices with consequences are words.
 - Nothing moves by itself while a user operates it.
-- UI copy is concise English in sentence case.
+- UI copy is concise and in sentence case. English is the default and always complete; a product may offer more languages, and then translates every text its UI writes itself.
 
 ## Color tokens
 
@@ -322,6 +322,25 @@ calendarBuddy itself differs from the rules above in these places. Other product
 
 # Part 2: Calendar patterns
 
+## Languages
+
+calendarBuddy offers English, the default, and German. The family's choice is stored on the account. The texts are in `src/i18n/en.ts` and `src/i18n/de.ts`; a text missing in one of them fails the build. The browser remembers the last language for the time before the account is loaded, and the page is marked with it (`<html lang>`). The voice control keeps `lang="en"`.
+
+German copy is short, in sentence case, and uses "du" where it addresses somebody.
+
+| English | German |
+|---|---|
+| Appointment | Termin |
+| General | Allgemein |
+| Whole family | Ganze Familie |
+| All day | Ganztägig |
+| Settings | Einstellungen |
+| Messages | Hinweise |
+| Month, Week, Agenda | Monat, Woche, Agenda |
+| Today | Heute |
+
+Wherever this document quotes an English label, the German UI shows its one equivalent. Dates are put together from the catalog, never from the browser: short weekdays have three letters in English and two in German, weeks start on Monday, and times use 24 hours. Date and time fields are drawn by the browser in its own language.
+
 These patterns exist only in calendarBuddy and use the foundations above.
 
 ## Calendar controls
@@ -417,7 +436,7 @@ The state never depends on color alone: today has its number in a filled circle 
 
 ## Calendar patterns
 
-All grids expose roles and labels, scroll inside their own region, and never cause page-level horizontal overflow at 680 px or less. The calendar time zone is the account zone (`Europe/Berlin` by default) in every view and in the editor. Dates in labels use English long form ("Tuesday, 3 November 2026") regardless of the browser locale.
+All grids expose roles and labels, scroll inside their own region, and never cause page-level horizontal overflow at 680 px or less. The calendar time zone is the account zone (`Europe/Berlin` by default) in every view and in the editor. Dates in labels use the long form of the [chosen language](#languages) ("Tuesday, 3 November 2026", "Dienstag, 3. November 2026") regardless of the browser locale.
 
 | Pattern | Anatomy | States and behavior |
 |---|---|---|
@@ -433,7 +452,7 @@ All grids expose roles and labels, scroll inside their own region, and never cau
 | Member filter (above 1200 px) | Group of buttons: a round "Whole family" icon button, then marker and name per member | Exactly one is pressed |
 | Member marker | Initials on the member color beside the name, in the filter, details, editor, and settings; dots of 6 px in the narrow month, and the narrow week's row of days, where a last dot stands for all general appointments of the day | Appointments have no markers. Dots are decorative: the day's accessible name or its list in the day panel names the members and says "general". Dots of past days are outlined |
 | Color picker | Radio group "Color" with swatch and visible name; for day colors with a preview of the states; for general appointments with graphite first | Arrow keys move the selection; the selected one has a check mark. A background used by another state is dashed, disabled, and names that state. A member color stays available for general appointments and names the members who use it |
-| Settings page | Sections Family, Day panel (a select for the pause after which an unused day closes), Place and time (place with choose, change, remove; time zone for information), Day colors (rows with a sample, edit, reset all); two columns, one at 900 px or less | Each section loads and fails on its own; member rows have color marker, name, upcoming count, edit, and remove with its impact; a last row "General" has the color of general appointments and only the edit action, also without members |
+| Settings page | Sections Family, Language (a select with "English" and "Deutsch", saved at once), Day panel (a select for the pause after which an unused day closes), Place and time (place with choose, change, remove; time zone for information), Day colors (rows with a sample, edit, reset all); two columns, one at 900 px or less | Each section loads and fails on its own; member rows have color marker, name, upcoming count, edit, and remove with its impact; a last row "General" has the color of general appointments and only the edit action, also without members |
 | Place search | Dialog with a "Town or city" field, search button, and results with region and country | Searches only on submit; "No place was found" keeps the input |
 
 ## Smaller windows: line, bar, sheet, and idle screen

@@ -12,7 +12,7 @@ import { AgendaView } from '../calendar/AgendaView'
 import { AppointmentFlow, type FlowTarget } from '../calendar/AppointmentFlow'
 import { CalendarBar, type View } from '../calendar/CalendarBar'
 import { eventKey } from '../calendar/appearance'
-import { add, addMonths, display, monday, parse, spanOf, toLocal } from '../calendar/dates'
+import { add, addMonths, dateParts, monday, parse, spanOf, toLocal } from '../calendar/dates'
 import { dayColorStyle } from '../calendar/dayColors'
 import { DayPanel } from '../calendar/DayPanel'
 import { MemberBadge } from '../calendar/MemberMarkers'
@@ -29,23 +29,21 @@ import { ClosedDay } from '../weather/ClosedDay'
 import { IdleScreen } from '../weather/IdleScreen'
 import { NowButton } from '../weather/NowButton'
 import { useForecast } from '../weather/useForecast'
+import { useTexts } from '../i18n/language'
+import type { Texts } from '../i18n/en'
 
 const views = [
-  { value: 'month', label: 'Month', Icon: MonthIcon },
-  { value: 'week', label: 'Week', Icon: WeekIcon },
-  { value: 'agenda', label: 'Agenda', Icon: AgendaIcon },
+  { value: 'month', Icon: MonthIcon },
+  { value: 'week', Icon: WeekIcon },
+  { value: 'agenda', Icon: AgendaIcon },
 ] as const
 
 const validDay = (value: string | null) => value && /^\d{4}-\d{2}-\d{2}$/.test(value) && !Number.isNaN(parse(value).getTime()) ? value : null
 
 /** Narrow screens name months in short, so the heading keeps one line and nothing below it moves. */
-function periodLabel(view: View, shown: string, from: string, to: string, narrow: boolean) {
-  if (view === 'month') return display(`${shown.slice(0, 7)}-01`, { month: 'long', year: 'numeric' })
-  const last = add(to, -1)
-  const month = narrow ? 'short' : 'long'
-  const full = display(last, { day: 'numeric', month, year: 'numeric' })
-  if (from.slice(0, 7) === last.slice(0, 7)) return `${Number(from.slice(8))}–${full}`
-  return `${display(from, { day: 'numeric', month, ...(from.slice(0, 4) !== last.slice(0, 4) && { year: 'numeric' }) })} – ${full}`
+function periodLabel(view: View, shown: string, from: string, to: string, narrow: boolean, t: Texts) {
+  if (view === 'month') return t.dates.monthYear(dateParts(shown))
+  return t.dates.period(dateParts(from), dateParts(add(to, -1)), narrow)
 }
 
 function range(view: View, shown: string): [string, string] {
@@ -61,6 +59,8 @@ type Loaded = {
 type OpenFlow = { id: number; target: FlowTarget; container: 'panel' | 'dialog' }
 
 export function CalendarPage() {
+  const t = useTexts()
+  const named = views.map(item => ({ ...item, label: t.calendar.views[item.value] }))
   const [params, setParams] = useSearchParams()
   const { account, reload } = useAccount()
   const reportFamily = useFamilyReport()
@@ -86,7 +86,7 @@ export function CalendarPage() {
   const extra = day < from || day >= to ? day : ''
 
   const [loaded, setLoaded] = useState<Loaded | null>(null)
-  const [error, setError] = useState('')
+  const [error, setError] = useState(false)
   const [attempt, setAttempt] = useState(0)
   const [flow, setFlow] = useState<OpenFlow | null>(null)
   const [discard, setDiscard] = useState<{ action: () => void } | null>(null)
@@ -123,18 +123,18 @@ export function CalendarPage() {
       applied.current = ticket
       setLoaded({ view, from, to, member: memberId, extra, members, events: all })
       reportFamily(members.length > 0)
-      setError('')
+      setError(false)
     }
     return all
   }
   const show = () => {
-    setError('')
+    setError(false)
     const loading = load()
     const ticket = issued.current
     return loading.catch(() => {
       if (inputs !== wanted.current || ticket < applied.current) return
       setLoaded(null)
-      setError('The calendar could not be loaded. Try again.')
+      setError(true)
     })
   }
 
@@ -397,11 +397,11 @@ export function CalendarPage() {
   const sheetReading = !flow || reading
 
   const notices = <>
-    {error && <div role="alert" className="notice notice-error">{error}
-      <button type="button" className="button button-secondary" onClick={() => setAttempt(value => value + 1)}>Retry</button></div>}
+    {error && <div role="alert" className="notice notice-error">{t.calendar.loadFailed}
+      <button type="button" className="button button-secondary" onClick={() => setAttempt(value => value + 1)}>{t.common.retry}</button></div>}
     {/* Lies in the gap above the calendar: coming and going, it moves nothing. */}
     {/* An empty calendar shows by itself; only a screen reader has to be told. */}
-    <p className={loading && !small ? 'period-status' : 'sr-only'} role="status">{loading ? 'Loading appointments…' : empty ? 'No appointments in this period.' : ''}</p>
+    <p className={loading && !small ? 'period-status' : 'sr-only'} role="status">{loading ? t.calendar.loading : empty ? t.calendar.emptyPeriod : ''}</p>
   </>
   const calendar = loaded && !error && <>
     {gridView === 'month' && <MonthView {...common} weeks={monthWeeks(gridShown)} month={gridShown.slice(0, 7)}
@@ -409,13 +409,13 @@ export function CalendarPage() {
     {gridView === 'week' && <WeekView {...common} days={gridDays} narrow={narrow} focus={day} />}
     {gridView === 'agenda' && <AgendaView {...common} days={gridDays} />}
   </>
-  const heading = <h1 tabIndex={-1} data-focus-fallback>{periodLabel(view, shown, from, to, small)}</h1>
+  const heading = <h1 tabIndex={-1} data-focus-fallback>{periodLabel(view, shown, from, to, small, t)}</h1>
   const discardDialog = discard && <Dialog labelledBy="discard-title" onClose={() => setDiscard(null)}>
-    <h2 id="discard-title">Discard changes?</h2>
-    <p>The appointment has input that is not saved.</p>
+    <h2 id="discard-title">{t.calendar.discardTitle}</h2>
+    <p>{t.calendar.discardText}</p>
     <div className="dialog-actions">
-      <button type="button" className="button button-secondary" autoFocus onClick={() => setDiscard(null)}>Keep editing</button>
-      <button type="button" className="button button-danger" onClick={() => { dirty.current = false; setDiscard(null); discard.action() }}>Discard changes</button>
+      <button type="button" className="button button-secondary" autoFocus onClick={() => setDiscard(null)}>{t.calendar.keepEditing}</button>
+      <button type="button" className="button button-danger" onClick={() => { dirty.current = false; setDiscard(null); discard.action() }}>{t.calendar.discard}</button>
     </div>
   </Dialog>
 
@@ -425,13 +425,13 @@ export function CalendarPage() {
         <NowButton time={now.slice(11, 16)} forecast={weather.forecast} onClick={() => setIdle(true)} /></header>
       <div className="calendar-notices">{notices}</div>
       <div className={`calendar-layout view-${gridView}`}><div ref={swiped} className="calendar-main">{calendar}</div></div>
-      <CalendarBar key={idle ? 'idle' : 'shown'} views={views} view={view} onView={chooseView} members={members} memberId={memberId}
+      <CalendarBar key={idle ? 'idle' : 'shown'} views={named} view={view} onView={chooseView} members={members} memberId={memberId}
         onMember={id => update(copy => set(copy, 'member', id ? String(id) : null))} today={today} onStep={step} onToday={goToday} canAdd={!!loaded} onNew={openNew} />
     </div>
     {(sheetDay || flow) && <Dialog labelledBy={flow ? 'appointment-title' : 'day-title'} className="sheet" layer
       backdropClassName={`sheet-backdrop${sheetReading ? ' reading' : ''}`}
       onClose={flow?.container === 'dialog' ? closeFlow : closeSheet} onBackdrop={sheetReading ? closeSheet : undefined}>
-      <aside ref={panel} className="day-panel" aria-label="Selected day">{flow ? flowView : dayView}</aside>
+      <aside ref={panel} className="day-panel" aria-label={t.calendar.selectedDay}>{flow ? flowView : dayView}</aside>
     </Dialog>}
     {idle && <IdleScreen now={now} {...weather} onHide={hideIdle} />}
     {discardDialog}
@@ -440,16 +440,16 @@ export function CalendarPage() {
   return <div className="calendar-page" style={dayColorStyle(account?.dayColors)}>
     <header className="calendar-header">
       {heading}
-      <Stepper label="Period" previousLabel="Previous period" nextLabel="Next period" onPrevious={() => step(-1)} onNext={() => step(1)}>
-        <button type="button" className="button button-secondary today-button" onClick={goToday}>Today</button>
+      <Stepper label={t.calendar.period} previousLabel={t.calendar.previousPeriod} nextLabel={t.calendar.nextPeriod} onPrevious={() => step(-1)} onNext={() => step(1)}>
+        <button type="button" className="button button-secondary today-button" onClick={goToday}>{t.common.today}</button>
       </Stepper>
-      <div className="view-switch" role="group" aria-label="View">{views.map(({ value, label, Icon }) =>
+      <div className="view-switch" role="group" aria-label={t.calendar.view}>{named.map(({ value, label, Icon }) =>
         <IconButton key={value} label={label} icon={<Icon />} aria-pressed={view === value} onClick={() => chooseView(value)} />)}</div>
-      <IconButton label="New appointment" icon={<PlusIcon />} className="primary add-button" disabled={!loaded} onClick={openNew} />
+      <IconButton label={t.calendar.newAppointment} icon={<PlusIcon />} className="primary add-button" disabled={!loaded} onClick={openNew} />
     </header>
 
-    <div className="member-filter" role="group" aria-label="Show">
-      <IconButton label="Whole family" icon={<UsersIcon />} className="whole" aria-pressed={!memberId}
+    <div className="member-filter" role="group" aria-label={t.calendar.show}>
+      <IconButton label={t.common.wholeFamily} icon={<UsersIcon />} className="whole" aria-pressed={!memberId}
         onClick={() => update(copy => copy.delete('member'))} />
       {members.map(member => <button key={member.id} type="button" aria-pressed={memberId === member.id} title={member.name}
         onClick={() => update(copy => copy.set('member', String(member.id)))}><MemberBadge member={member} showName /></button>)}
@@ -459,7 +459,7 @@ export function CalendarPage() {
 
     <div className={`calendar-layout view-${gridView}`}>
       <div className="calendar-main">{calendar}</div>
-      <aside ref={panel} className="day-panel surface" aria-label="Selected day">
+      <aside ref={panel} className="day-panel surface" aria-label={t.calendar.selectedDay}>
         {inPanel ? flowView : closed ? <ClosedDay now={now} /> : dayView}
       </aside>
     </div>

@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { accountApi, calendarApi, familyApi, type Account } from '../api/calendar'
 import { AccountProvider, AccountReady } from '../account/AccountProvider'
+import { setLanguage } from '../i18n/language'
 import { announceDataChanged } from '../voice/changes'
 import { SettingsPage } from './SettingsPage'
 
@@ -13,7 +14,7 @@ beforeEach(() => {
   vi.spyOn(familyApi, 'list').mockResolvedValue([{ id: 1, name: 'Anna', color: 'coral' }])
   vi.spyOn(calendarApi, 'range').mockResolvedValue([])
 })
-afterEach(() => { cleanup(); vi.restoreAllMocks() })
+afterEach(() => { cleanup(); vi.restoreAllMocks(); setLanguage('en'); localStorage.clear() })
 
 const open = (value: Account = account) => {
   vi.spyOn(accountApi, 'get').mockResolvedValue(value)
@@ -48,7 +49,7 @@ it('keeps the other sections when the account cannot be loaded, and retries', as
   const get = vi.spyOn(accountApi, 'get').mockRejectedValueOnce(new Error('offline')).mockRejectedValueOnce(new Error('offline')).mockResolvedValue(account)
   render(<AccountProvider><AccountReady><SettingsPage /></AccountReady></AccountProvider>)
   expect(await screen.findByText('Anna')).toBeInTheDocument()
-  expect(screen.getAllByRole('alert')).toHaveLength(4)
+  expect(screen.getAllByRole('alert')).toHaveLength(5)
   await userEvent.click(screen.getAllByRole('button', { name: 'Retry' })[0])
   expect(await screen.findByText('Europe/Berlin')).toBeInTheDocument()
   expect(get).toHaveBeenCalledTimes(3)
@@ -199,4 +200,38 @@ it('keeps the keyboard focus in the family section after adding and removing a m
   button('Remove member').focus()
   await userEvent.keyboard('{Enter}')
   await waitFor(() => expect(screen.getByRole('heading', { name: 'Family' })).toHaveFocus())
+})
+
+it('saves the language from the keyboard, changes the page at once, and keeps the focus', async () => {
+  const save = vi.spyOn(accountApi, 'setLanguage').mockResolvedValue({ ...account, language: 'de' })
+  open()
+  const select = await screen.findByRole('combobox', { name: 'Language of the calendar' })
+  expect(within(select).getAllByRole('option').map(option => option.textContent)).toEqual(['English', 'Deutsch'])
+  expect(select).toHaveValue('en')
+  while (document.activeElement !== select) await userEvent.tab()
+  await userEvent.selectOptions(select, 'Deutsch')
+  expect(save).toHaveBeenCalledWith('de')
+  expect(await screen.findByRole('heading', { name: 'Einstellungen' })).toBeInTheDocument()
+  expect(screen.getByRole('combobox', { name: 'Sprache des Kalenders' })).toBe(select)
+  expect(select).toHaveFocus()
+  expect(within(select).getByRole('option', { name: 'English' })).toBeInTheDocument()
+})
+
+it('keeps the language and says so in it when saving fails', async () => {
+  vi.spyOn(accountApi, 'setLanguage').mockRejectedValue(new Error('offline'))
+  open()
+  const select = await screen.findByRole('combobox', { name: 'Language of the calendar' })
+  await userEvent.selectOptions(select, 'Deutsch')
+  expect(await screen.findByRole('alert')).toHaveTextContent('The language could not be saved. Try again.')
+  expect(select).toHaveValue('en')
+  expect(screen.getByRole('heading', { name: 'Settings' })).toBeInTheDocument()
+})
+
+it('takes over a language chosen on another device with the next refresh', async () => {
+  open()
+  const select = await screen.findByRole('combobox', { name: 'Language of the calendar' })
+  vi.mocked(accountApi.get).mockResolvedValue({ ...account, language: 'de' })
+  await act(async () => announceDataChanged())
+  expect(screen.getByRole('heading', { name: 'Einstellungen' })).toBeInTheDocument()
+  expect(select).toHaveValue('de')
 })

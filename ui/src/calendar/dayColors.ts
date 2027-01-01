@@ -1,5 +1,6 @@
 import type { CSSProperties } from 'react'
 import { colors, type DayColors } from '../api/calendar'
+import type { Texts } from '../i18n/en'
 
 export const DEFAULT_DAY_COLORS: DayColors = { past: 'gray', today: 'indigo', coming: 'white', selected: 'indigo' }
 
@@ -16,7 +17,8 @@ export const solids: Record<string, string> = {
 }
 export const backgroundKeys = ['white', 'gray', ...colors]
 
-export const colorName = (key: string) => key.charAt(0).toUpperCase() + key.slice(1)
+/** An unknown key, such as from a newer API, is shown as it is. */
+export const colorName = (key: string, t: Texts) => t.colors[key as keyof Texts['colors']] ?? key
 
 export function dayColorStyle(chosen: DayColors = DEFAULT_DAY_COLORS) {
   return { '--day-past': tones[chosen.past], '--day-today': tones[chosen.today], '--day-coming': tones[chosen.coming],

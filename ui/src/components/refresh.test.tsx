@@ -118,7 +118,7 @@ it('keeps the family list and an open removal question when reading fails', asyn
 
   family.mockImplementation(offline)
   await wait(61)
-  expect(screen.getByRole('dialog', { name: 'Remove Anna?' })).toHaveTextContent('1 appointments will be deleted')
+  expect(screen.getByRole('dialog', { name: 'Remove Anna?' })).toHaveTextContent('1 appointment will be deleted')
   expect(screen.queryByText(/could not be loaded/)).not.toBeInTheDocument()
   expect(screen.getByRole('button', { name: 'Edit Anna' })).toBeInTheDocument()
 

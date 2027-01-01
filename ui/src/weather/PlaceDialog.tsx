@@ -5,13 +5,16 @@ import { Dialog } from '../components/Dialog'
 import { IconButton } from '../components/IconButton'
 import { CloseIcon, PinIcon, SearchIcon } from '../components/Icons'
 import { searchPlaces, type PlaceResult } from './openMeteo'
+import { useLanguage, useTexts } from '../i18n/language'
 
 /** Searches a town by name, only when the user submits, and stores the picked one for the family. */
 export function PlaceDialog({ onClose }: { onClose: () => void }) {
+  const t = useTexts()
+  const language = useLanguage()
   const { setAccount } = useAccount()
   const [name, setName] = useState('')
   const [results, setResults] = useState<PlaceResult[] | null>(null)
-  const [error, setError] = useState('')
+  const [error, setError] = useState<'searchFailed' | 'placeFailed' | ''>('')
   const [busy, setBusy] = useState(false)
 
   const search = async (event: React.FormEvent) => {
@@ -19,8 +22,8 @@ export function PlaceDialog({ onClose }: { onClose: () => void }) {
     if (!name.trim()) return
     setBusy(true)
     setError('')
-    try { setResults(await searchPlaces(name.trim())) }
-    catch { setResults(null); setError('The place search is not available. Try again.') }
+    try { setResults(await searchPlaces(name.trim(), language)) }
+    catch { setResults(null); setError('searchFailed') }
     finally { setBusy(false) }
   }
 
@@ -31,18 +34,18 @@ export function PlaceDialog({ onClose }: { onClose: () => void }) {
       const label = [place.name, place.country].filter(Boolean).join(', ').slice(0, 200)
       setAccount(await accountApi.setWeatherPlace({ name: label, latitude: place.latitude, longitude: place.longitude }))
       onClose()
-    } catch { setError('The place could not be saved. Try again.'); setBusy(false) }
+    } catch { setError('placeFailed'); setBusy(false) }
   }
 
   return <Dialog labelledBy="place-title" onClose={onClose}>
-    <div className="dialog-header"><h2 id="place-title">Weather place</h2>
-      <IconButton label="Close" icon={<CloseIcon />} className="quiet" onClick={onClose} /></div>
+    <div className="dialog-header"><h2 id="place-title">{t.weather.placeTitle}</h2>
+      <IconButton label={t.common.close} icon={<CloseIcon />} className="quiet" onClick={onClose} /></div>
     <form className="place-search" onSubmit={event => void search(event)} noValidate>
-      <label className="field">Town or city<input autoFocus maxLength={100} value={name} onChange={event => setName(event.target.value)} /></label>
-      <button className="icon-button primary" aria-label="Search" title="Search" disabled={busy}><SearchIcon /></button>
+      <label className="field">{t.weather.town}<input autoFocus maxLength={100} value={name} onChange={event => setName(event.target.value)} /></label>
+      <button className="icon-button primary" aria-label={t.weather.search} title={t.weather.search} disabled={busy}><SearchIcon /></button>
     </form>
-    {error && <p role="alert" className="error-message">{error}</p>}
-    {results && (results.length === 0 ? <p role="status">No place was found.</p>
+    {error && <p role="alert" className="error-message">{t.weather[error]}</p>}
+    {results && (results.length === 0 ? <p role="status">{t.weather.nothingFound}</p>
       : <ul className="place-results">{results.map(place => <li key={place.id}>
         <button type="button" disabled={busy} onClick={() => void pick(place)}><PinIcon />
           <span><strong>{place.name}</strong> <small>{[place.admin1, place.country].filter(Boolean).join(', ')}</small></span></button></li>)}</ul>)}

@@ -6,13 +6,14 @@ import { Dialog } from '../components/Dialog'
 import { IconButton } from '../components/IconButton'
 import { CheckIcon, CloseIcon, EditIcon, ResetIcon } from '../components/Icons'
 import { SectionError } from './SectionError'
+import { useTexts } from '../i18n/language'
 
 type State = keyof DayColors
-const states: { key: State; label: string; title: string; day: number }[] = [
-  { key: 'past', label: 'Past days', title: 'Color for past days', day: 13 },
-  { key: 'today', label: 'Today', title: 'Color for today', day: 14 },
-  { key: 'coming', label: 'Coming days', title: 'Color for coming days', day: 15 },
-  { key: 'selected', label: 'Selected day', title: 'Color for the selected day', day: 16 },
+const states: { key: State; day: number }[] = [
+  { key: 'past', day: 13 },
+  { key: 'today', day: 14 },
+  { key: 'coming', day: 15 },
+  { key: 'selected', day: 16 },
 ]
 const backgrounds: State[] = ['past', 'today', 'coming']
 
@@ -25,9 +26,10 @@ function Sample({ state }: { state: (typeof states)[number] }) {
 }
 
 function ColorDialog({ state, chosen, onClose }: { state: (typeof states)[number]; chosen: DayColors; onClose: () => void }) {
+  const t = useTexts()
   const { setAccount } = useAccount()
   const [color, setColor] = useState(chosen[state.key])
-  const [error, setError] = useState('')
+  const [failed, setFailed] = useState(false)
   const [busy, setBusy] = useState(false)
   const choices: readonly string[] = state.key === 'past' || state.key === 'coming' ? backgroundKeys : colors
   const fallback = DEFAULT_DAY_COLORS[state.key]
@@ -35,65 +37,66 @@ function ColorDialog({ state, chosen, onClose }: { state: (typeof states)[number
   const save = async (event: React.FormEvent) => {
     event.preventDefault()
     setBusy(true)
-    setError('')
+    setFailed(false)
     try {
       setAccount(await accountApi.setDayColors({ ...chosen, [state.key]: color }))
       onClose()
-    } catch { setError('The color could not be saved. Try again.'); setBusy(false) }
+    } catch { setFailed(true); setBusy(false) }
   }
 
   return <Dialog labelledBy="color-title" onClose={onClose}>
-    <div className="dialog-header"><h2 id="color-title">{state.title}</h2>
-      <IconButton label="Close" icon={<CloseIcon />} className="quiet" onClick={onClose} /></div>
+    <div className="dialog-header"><h2 id="color-title">{t.settings.dayColors.states[state.key].title}</h2>
+      <IconButton label={t.common.close} icon={<CloseIcon />} className="quiet" onClick={onClose} /></div>
     <form onSubmit={event => void save(event)}>
-      {error && <p role="alert" className="error-message">{error}</p>}
+      {failed && <p role="alert" className="error-message">{t.settings.colorFailed}</p>}
       <div className="color-preview" style={dayColorStyle({ ...chosen, [state.key]: color })} aria-hidden="true">
         {states.filter(item => item.key !== 'selected' || state.key === 'selected').map(item => <Sample key={item.key} state={item} />)}</div>
-      <fieldset className="color-choices"><legend>Color</legend>{choices.map(choice => {
+      <fieldset className="color-choices"><legend>{t.common.color}</legend>{choices.map(choice => {
         const other = usedBy(chosen, state.key, choice)
         const swatch = { '--swatch': state.key === 'selected' ? '#fff' : tones[choice], '--dot': solids[choice] ?? tones[choice] } as CSSProperties
         return <label key={choice} className={`color-choice${other ? ' unavailable' : ''}`}>
           <input autoFocus={choice === chosen[state.key]} type="radio" name="day-color" value={choice} checked={color === choice}
             disabled={!!other} onChange={() => setColor(choice)} />
           <span className="tone-swatch" style={swatch} aria-hidden="true"><span>{color === choice && <CheckIcon size={14} />}</span></span>
-          {colorName(choice)}
-          {other && <small> Used by {other.label.toLowerCase()}</small>}
+          {colorName(choice, t)}
+          {other && <small> {t.settings.dayColors.states[other.key].used}</small>}
         </label>
       })}</fieldset>
       <div className="dialog-actions">
-        <IconButton label="Reset to default" icon={<ResetIcon />} className="quiet reset-one" disabled={color === fallback || !!usedBy(chosen, state.key, fallback)}
+        <IconButton label={t.settings.dayColors.resetOne} icon={<ResetIcon />} className="quiet reset-one" disabled={color === fallback || !!usedBy(chosen, state.key, fallback)}
           onClick={() => setColor(fallback)} />
-        <button type="button" className="button button-secondary" onClick={onClose}>Cancel</button>
-        <button className="button button-primary" disabled={busy}>Save</button>
+        <button type="button" className="button button-secondary" onClick={onClose}>{t.common.cancel}</button>
+        <button className="button button-primary" disabled={busy}>{t.common.save}</button>
       </div>
     </form>
   </Dialog>
 }
 
 export function DayColorsSection() {
+  const t = useTexts()
   const { account, setAccount } = useAccount()
   const [editing, setEditing] = useState<(typeof states)[number] | null>(null)
-  const [error, setError] = useState('')
+  const [resetFailed, setResetFailed] = useState(false)
   const chosen = account?.dayColors ?? DEFAULT_DAY_COLORS
   const changed = states.some(state => chosen[state.key] !== DEFAULT_DAY_COLORS[state.key])
 
   const reset = async () => {
-    setError('')
+    setResetFailed(false)
     try { setAccount(await accountApi.resetDayColors()) }
-    catch { setError('The colors could not be reset. Try again.') }
+    catch { setResetFailed(true) }
   }
 
   return <section className="surface settings-section" aria-labelledby="colors-heading">
-    <header><div><h2 id="colors-heading">Day colors</h2><p>The same on every device of the family.</p></div>
-      <IconButton label="Reset all colors" icon={<ResetIcon />} className="quiet" disabled={!account || !changed} onClick={() => void reset()} /></header>
-    {!account ? <SectionError message="The day colors could not be loaded." />
+    <header><div><h2 id="colors-heading">{t.settings.dayColors.title}</h2><p>{t.settings.dayColors.hint}</p></div>
+      <IconButton label={t.settings.dayColors.resetAll} icon={<ResetIcon />} className="quiet" disabled={!account || !changed} onClick={() => void reset()} /></header>
+    {!account ? <SectionError message={t.settings.dayColors.loadFailed} />
       : <ul className="settings-rows" style={dayColorStyle(chosen)}>{states.map(state => <li key={state.key}>
         <Sample state={state} />
-        <span className="row-text"><strong>{state.label}</strong>
-          <small>{colorName(chosen[state.key])}{state.key === 'selected' ? ' frame' : ''}{chosen[state.key] === DEFAULT_DAY_COLORS[state.key] ? ', default' : ''}</small></span>
-        <IconButton label={`Change ${state.title.replace('Color', 'color')}`} icon={<EditIcon />} className="quiet" onClick={() => setEditing(state)} />
+        <span className="row-text"><strong>{t.settings.dayColors.states[state.key].label}</strong>
+          <small>{t.settings.dayColors.value(colorName(chosen[state.key], t), state.key === 'selected', chosen[state.key] === DEFAULT_DAY_COLORS[state.key])}</small></span>
+        <IconButton label={t.settings.dayColors.states[state.key].change} icon={<EditIcon />} className="quiet" onClick={() => setEditing(state)} />
       </li>)}</ul>}
-    {error && <p role="alert" className="error-message">{error}</p>}
+    {resetFailed && <p role="alert" className="error-message">{t.settings.dayColors.resetFailed}</p>}
     {editing && <ColorDialog state={editing} chosen={chosen} onClose={() => setEditing(null)} />}
   </section>
 }

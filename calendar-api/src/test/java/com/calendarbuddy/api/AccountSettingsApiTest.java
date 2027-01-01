@@ -6,18 +6,29 @@ import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
+import java.sql.Connection;
+import java.sql.DriverManager;
+import java.sql.ResultSet;
+import java.sql.SQLException;
+import java.sql.Statement;
 import java.util.UUID;
+import liquibase.Contexts;
+import liquibase.Liquibase;
+import liquibase.database.DatabaseFactory;
+import liquibase.database.jvm.JdbcConnection;
+import liquibase.integration.spring.SpringResourceAccessor;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.annotation.Import;
+import org.springframework.core.io.DefaultResourceLoader;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.testcontainers.containers.PostgreSQLContainer;
 import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
 
-/** HTTP-level tests of the weather place and the day colors an account stores. */
+/** HTTP-level tests of the settings an account stores. */
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 @Import(AppointmentApiTest.TokenConfig.class)
 @Testcontainers
@@ -175,6 +186,82 @@ class AccountSettingsApiTest {
         }
         assertThat(account(family)).contains("\"generalColor\":\"teal\"");
         assertThat(account(UUID.randomUUID())).contains("\"generalColor\":\"graphite\"");
+    }
+
+    @Test
+    void storesTheLanguagePerAccountAndRejectsOthers() throws Exception {
+        String path = "/api/account/language";
+        UUID family = UUID.randomUUID();
+        UUID other = UUID.randomUUID();
+        assertThat(call("PUT", path, null, "{\"language\":\"de\"}").statusCode()).isEqualTo(401);
+        assertThat(account(family)).contains("\"language\":\"en\"");
+        assertThat(account(other)).contains("\"language\":\"en\"");
+        for (String language : new String[] {"en", "de"}) {
+            HttpResponse<String> reply =
+                    call("PUT", path, family, "{\"language\":\"" + language + "\"}");
+            assertThat(reply.statusCode()).as(language).isEqualTo(200);
+            assertThat(reply.body()).contains("\"language\":\"" + language + "\"");
+        }
+        for (String body :
+                new String[] {
+                    "{}", "{\"language\":null}", "{\"language\":\"fr\"}", "{\"language\":\"DE\"}"
+                }) {
+            HttpResponse<String> reply = call("PUT", path, family, body);
+            assertThat(reply.statusCode()).as(body).isEqualTo(400);
+            assertThat(reply.body()).contains("\"fieldErrors\":{\"language\":");
+        }
+        assertThat(account(family)).contains("\"language\":\"de\"");
+        assertThat(account(other)).contains("\"language\":\"en\"");
+    }
+
+    /** In a database of its own, so that the running application keeps its column. */
+    @Test
+    void addsAndRollsBackTheLanguageColumn() throws Exception {
+        try (Connection admin = connect(postgres.getDatabaseName());
+                Statement statement = admin.createStatement()) {
+            statement.execute("CREATE DATABASE migration");
+        }
+        try (Connection connection = connect("migration")) {
+            Liquibase liquibase =
+                    new Liquibase(
+                            "classpath:/db/changelog/db.changelog-master.xml",
+                            new SpringResourceAccessor(new DefaultResourceLoader()),
+                            DatabaseFactory.getInstance()
+                                    .findCorrectDatabaseImplementation(
+                                            new JdbcConnection(connection)));
+            liquibase.update(new Contexts());
+            assertThat(query(connection, LANGUAGE_COLUMN)).isEqualTo("YES");
+            int newer =
+                    Integer.parseInt(
+                            query(
+                                    connection,
+                                    "SELECT count(*) FROM databasechangelog WHERE orderexecuted >="
+                                            + " (SELECT orderexecuted FROM databasechangelog"
+                                            + " WHERE id = '009-add-language')"));
+            liquibase.rollback(newer, "");
+            assertThat(query(connection, LANGUAGE_COLUMN)).isNull();
+            liquibase.update(new Contexts());
+            assertThat(query(connection, LANGUAGE_COLUMN)).isEqualTo("YES");
+        }
+    }
+
+    private static final String LANGUAGE_COLUMN =
+            "SELECT is_nullable FROM information_schema.columns"
+                    + " WHERE table_name = 'accounts' AND column_name = 'language'";
+
+    private static Connection connect(String database) throws SQLException {
+        String url =
+                "jdbc:postgresql://%s:%d/%s"
+                        .formatted(postgres.getHost(), postgres.getMappedPort(5432), database);
+        return DriverManager.getConnection(url, postgres.getUsername(), postgres.getPassword());
+    }
+
+    /** The first value of the answer, or null when it is empty. */
+    private static String query(Connection connection, String sql) throws SQLException {
+        try (Statement statement = connection.createStatement();
+                ResultSet rows = statement.executeQuery(sql)) {
+            return rows.next() ? rows.getString(1) : null;
+        }
     }
 
     @Test

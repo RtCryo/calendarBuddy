@@ -1,5 +1,6 @@
 import { expect, it } from 'vitest'
 import type { Appointment, AppointmentInput } from '../api/calendar'
+import { en } from '../i18n/en'
 import { fullDate, initials, relativeDay, setAccountZone, spanOf, toInstant, toLocal } from './dates'
 import { applyToSeries } from './series'
 import { validate } from './validation'
@@ -18,10 +19,10 @@ it('converts between account-zone local times and instants across daylight-savin
 })
 
 it('formats English dates independent of the browser locale', () => {
-  expect(fullDate('2026-11-03')).toBe('Tuesday, 3 November 2026')
-  expect(relativeDay('2026-10-14', '2026-10-14')).toBe('Today')
-  expect(relativeDay('2026-10-08', '2026-10-14')).toBe('6 days ago')
-  expect(relativeDay('2026-10-18', '2026-10-14')).toBe('In 4 days')
+  expect(fullDate('2026-11-03', en)).toBe('Tuesday, 3 November 2026')
+  expect(relativeDay('2026-10-14', '2026-10-14', en)).toBe('Today')
+  expect(relativeDay('2026-10-08', '2026-10-14', en)).toBe('6 days ago')
+  expect(relativeDay('2026-10-18', '2026-10-14', en)).toBe('In 4 days')
 })
 
 it('treats an appointment ending at midnight as ending on the previous day', () => {
@@ -31,10 +32,10 @@ it('treats an appointment ending at midnight as ending on the previous day', () 
 
 it('validates required fields, date order, duration, and repeat rules', () => {
   expect(validate(input())).toEqual({})
-  expect(validate(input({ title: '  ', participantIds: [] }))).toEqual({ title: 'Enter a title.' })
-  expect(validate(input({ endAt: '2026-11-03T15:00' })).end).toMatch(/cannot be before/)
-  expect(validate(input({ endAt: '2026-12-10T15:00' })).end).toMatch(/at most 31 days/)
-  expect(validate(input({ allDay: true, startAt: null, endAt: null, startDate: '2026-11-03', endDate: '2026-11-02' })).end).toMatch(/cannot be before/)
+  expect(validate(input({ title: '  ', participantIds: [] }))).toEqual({ title: 'title' })
+  expect(validate(input({ endAt: '2026-11-03T15:00' })).end).toBe('endBeforeStart')
+  expect(validate(input({ endAt: '2026-12-10T15:00' })).end).toBe('tooLong')
+  expect(validate(input({ allDay: true, startAt: null, endAt: null, startDate: '2026-11-03', endDate: '2026-11-02' })).end).toBe('endDateBeforeStart')
   const rule = { frequency: 'WEEKLY' as const, interval: 1, weekdays: ['TUESDAY'], until: null, count: null }
   expect(validate(input({ recurrence: rule }))).toEqual({})
   expect(validate(input({ recurrence: { ...rule, interval: 0 } })).interval).toBeDefined()

@@ -25,7 +25,7 @@ it('adds a family member with keyboard color selection and confirms removal impa
   await userEvent.click(within(dialog).getByRole('button', { name: 'Save' }))
   expect(create).toHaveBeenCalledWith({ name: 'Ben', color: 'teal' })
   await userEvent.click(await screen.findByRole('button', { name: 'Remove Anna' }))
-  expect(await screen.findByText(/2 appointments will be deleted and 1 shared appointments/)).toBeInTheDocument()
+  expect(await screen.findByText(/2 appointments will be deleted and 1 shared appointment /)).toBeInTheDocument()
   await userEvent.click(screen.getByRole('button', { name: 'Remove member' }))
   expect(remove).toHaveBeenCalledWith(1)
 })

@@ -1,5 +1,6 @@
 import type { CSSProperties } from 'react'
 import { GRAPHITE, type Appointment, type Member } from '../api/calendar'
+import type { Texts } from '../i18n/en'
 import { spanOf, timeLabel, toLocal, fullDate, dayMonth } from './dates'
 import { solids } from './dayColors'
 
@@ -38,11 +39,12 @@ function parts(angle: number, colors: string[], line: number) {
 export const memberFill = (colors: string[]) =>
   ({ '--fill': parts(115, colors, 1), '--outline': parts(90, colors, 0) }) as CSSProperties
 
-export function eventName(event: Appointment, day: string, members: Member[]) {
+export function eventName(event: Appointment, day: string, members: Member[], t: Texts) {
   const people = peopleOf(event, members)
   const [first, last] = spanOf(event)
-  return `${fullDate(day)}, ${timeLabel(event)}, ${event.title}${last !== first ? `, until ${dayMonth(last)}` : ''}${
-    people.length ? `, with ${people.map(member => member.name).join(' and ')}` : isGeneral(event) ? ', general' : ''}${event.recurring ? ', repeats' : ''}`
+  return [fullDate(day, t), timeLabel(event, t), event.title, last !== first && t.event.until(dayMonth(last, t)),
+    people.length ? t.event.with(people.map(member => member.name)) : isGeneral(event) && t.event.general, event.recurring && t.event.repeats]
+    .filter(part => part !== false).join(', ')
 }
 
 export const eventKey = (event: Appointment) => `${event.appointmentId}-${event.occurrenceDate}`

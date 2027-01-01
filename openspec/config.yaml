@@ -8,4 +8,5 @@ context: |
   Its ui/DESIGN_SYSTEM.md is the shared design-system reference of all homeBuddy UIs: a change
   of a shared value or pattern updates the reference and the code together and is announced to
   the other products. Palette, brand, and calendar patterns are its own.
-  User-facing copy is concise English in sentence case.
+  User-facing copy is concise and in sentence case: English is the default and always complete,
+  and the UI also offers German (ui/DESIGN_SYSTEM.md, "Languages").

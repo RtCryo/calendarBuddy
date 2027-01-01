@@ -51,6 +51,9 @@ public class Account {
     @Column(name = "general_color")
     private String generalColor;
 
+    @Column(name = "language")
+    private String language;
+
     protected Account() {}
 
     public Account(UUID id, String email) {
@@ -114,6 +117,15 @@ public class Account {
 
     public void setGeneralColor(String color) {
         generalColor = color;
+    }
+
+    /** The language of the UI, or null for the default. */
+    public String getLanguage() {
+        return language;
+    }
+
+    public void setLanguage(String language) {
+        this.language = language;
     }
 
     public void setDayColors(DayColors colors) {

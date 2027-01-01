@@ -1,12 +1,11 @@
 import { useCallback, useEffect, useState } from 'react'
 import { useAccount } from '../account/context'
 
-export type Message = { id: string; title: string; text: string; action: string; to: string }
+/** The texts of a message are looked up by its id when it is shown. */
+export type Message = { id: 'family' | 'place'; to: string }
 
-const family: Message = { id: 'family', title: 'Add family members', text: 'Then appointments can be assigned to them.',
-  action: 'Add member', to: '/settings#family-heading' }
-const place: Message = { id: 'place', title: 'Choose your town', text: 'Its weather appears next to the time.',
-  action: 'Choose town', to: '/settings#place-heading' }
+const family: Message = { id: 'family', to: '/settings#family-heading' }
+const place: Message = { id: 'place', to: '/settings#place-heading' }
 
 const DISMISSED_KEY = 'calendarbuddy.dismissed-messages'
 const readDismissed = (): string[] => {
@@ -23,7 +22,7 @@ export function useMessages() {
   const [hasMembers, setHasMembers] = useState<boolean | null>(null)
   const [dismissed, setDismissed] = useState(readDismissed)
 
-  const settled = [...(hasMembers ? [family.id] : []), ...(account?.weatherPlace ? [place.id] : [])]
+  const settled: string[] = [...(hasMembers ? [family.id] : []), ...(account?.weatherPlace ? [place.id] : [])]
   if (dismissed.some(id => settled.includes(id))) setDismissed(dismissed.filter(id => !settled.includes(id)))
   useEffect(() => {
     try { localStorage.setItem(DISMISSED_KEY, dismissed.join(',')) } catch { /* kept for this page only */ }

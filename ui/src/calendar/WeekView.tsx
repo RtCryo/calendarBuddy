@@ -1,15 +1,17 @@
 import { useLayoutEffect, useRef } from 'react'
 import { appearance, eventKey, eventName, isOver, memberFill } from './appearance'
-import { fullDate, timeLabel, toLocal } from './dates'
+import { fullDate, timeLabel, toLocal, weekdayShort } from './dates'
 import { dayName, dayState } from './dayName'
 import { EventRow } from './EventRow'
 import { eventsOn, HOUR_HEIGHT, layoutDay } from './layout'
 import { DayDots } from './MemberMarkers'
 import type { ViewProps } from './viewProps'
+import { useTexts } from '../i18n/language'
 
 const hourText = (hour: number) => `${String(hour).padStart(2, '0')}:00`
 
 export function WeekView({ days, narrow, focus, members, generalColor, events, today, now, selected, onSelect, onOpen }: ViewProps & { days: string[]; narrow: boolean; focus: string }) {
+  const t = useTexts()
   const scroller = useRef<HTMLDivElement>(null)
   useLayoutEffect(() => { if (scroller.current) scroller.current.scrollTop = 7 * HOUR_HEIGHT }, [])
   // At narrow widths the grid shows one day: the one in focus, else today or the first of the week.
@@ -18,41 +20,41 @@ export function WeekView({ days, narrow, focus, members, generalColor, events, t
   const minutesNow = Number(now.slice(11, 13)) * 60 + Number(now.slice(14, 16))
 
   return <>
-    {narrow && <div className="week-strip" role="group" aria-label="Days of the week">{days.map(day => {
+    {narrow && <div className="week-strip" role="group" aria-label={t.calendar.weekDays}>{days.map(day => {
       const dayEvents = eventsOn(events, day)
       return <button key={day} type="button" data-day={day} className={`strip-day ${dayState(day, today, selected)}`}
         aria-pressed={day === shown} aria-current={day === today ? 'date' : undefined} onClick={() => onSelect(day)}
-        aria-label={dayName(day, today, dayEvents, members, true)}>
-        <span>{day === today ? 'Today' : fullDate(day).slice(0, 3)}</span>
+        aria-label={dayName(day, today, dayEvents, members, t, true)}>
+        <span>{day === today ? t.common.today : weekdayShort(day, t)}</span>
         <span className="day-number">{Number(day.slice(-2))}</span>
         <DayDots events={dayEvents} members={members} generalColor={generalColor} />
       </button>
     })}</div>}
-    <div className={`week-wrap surface${narrow ? ' single' : ''}`} role="group" aria-label="Week calendar">
-      {!narrow && <div className="week-head" role="row"><span role="columnheader"><span className="sr-only">Time</span></span>
+    <div className={`week-wrap surface${narrow ? ' single' : ''}`} role="group" aria-label={t.calendar.weekGrid}>
+      {!narrow && <div className="week-head" role="row"><span role="columnheader"><span className="sr-only">{t.calendar.time}</span></span>
         {days.map(day => <span key={day} role="columnheader" aria-current={day === today ? 'date' : undefined} className={dayState(day, today, selected)}>
           <button type="button" className="week-day-button" data-day={day} aria-pressed={day === selected} onClick={() => onSelect(day)}
-            aria-label={dayName(day, today, eventsOn(events, day), members)}>
-            <span>{day === today ? 'Today' : fullDate(day).slice(0, 3)}</span> <span className="day-number">{Number(day.slice(-2))}</span></button></span>)}</div>}
-      <div className="week-all-day" role="row"><strong role="rowheader">All day</strong>
+            aria-label={dayName(day, today, eventsOn(events, day), members, t)}>
+            <span>{day === today ? t.common.today : weekdayShort(day, t)}</span> <span className="day-number">{Number(day.slice(-2))}</span></button></span>)}</div>}
+      <div className="week-all-day" role="row"><strong role="rowheader">{t.common.allDay}</strong>
         {columns.map(day => <div key={day} role="gridcell" className={dayState(day, today, null)}>
           {eventsOn(events, day).filter(event => event.allDay).map(event => <EventRow key={eventKey(event)} event={event} day={day}
             today={today} now={now} members={members} generalColor={generalColor} onOpen={item => onOpen(item, day)} />)}</div>)}</div>
-      <div className="hour-scroll" ref={scroller} tabIndex={0} aria-label="Hourly schedule, scrolls vertically" role="region">
+      <div className="hour-scroll" ref={scroller} tabIndex={0} aria-label={t.calendar.hours} role="region">
         <div className="hour-grid">{Array.from({ length: 24 }, (_, hour) => <div className="hour-row" key={hour}>
           <span>{hourText(hour)}</span>
           {columns.map(day => <div key={day} className={`hour-cell ${dayState(day, today, null)}`}><button type="button" tabIndex={-1}
-            aria-label={`Select ${fullDate(day)} at ${hourText(hour)}`} onClick={() => onSelect(day)} /></div>)}</div>)}</div>
+            aria-label={t.calendar.selectHour(fullDate(day, t), hourText(hour))} onClick={() => onSelect(day)} /></div>)}</div>)}</div>
         <div className="week-events-layer">{columns.map(day => <div className="week-events-day" key={day}>
           {layoutDay(day, eventsOn(events, day).filter(event => !event.allDay)).map(({ event, start, end, column, columns: width }) =>
             <div key={eventKey(event)} className="week-event-position"
               style={{ top: `${start / 60 * HOUR_HEIGHT}px`, height: `${Math.max(28, (end - start) / 60 * HOUR_HEIGHT)}px`, left: `${column / width * 100}%`, width: `${100 / width}%` }}>
               <button type="button" data-event={eventKey(event)} className={`appointment block${day < today || isOver(event, now) ? ' over' : ''}`}
-                style={memberFill(appearance(event, members, generalColor).colors)} aria-label={eventName(event, day, members)} onClick={() => onOpen(event, day)}>
+                style={memberFill(appearance(event, members, generalColor).colors)} aria-label={eventName(event, day, members, t)} onClick={() => onOpen(event, day)}>
                 <span className="entry-title">{event.title}{event.recurring && <span aria-hidden="true"> ↻</span>}</span>
-                <span className="entry-time">{timeLabel(event)}–{toLocal(event.endAt).slice(11)}</span>
+                <span className="entry-time">{timeLabel(event, t)}–{toLocal(event.endAt).slice(11)}</span>
               </button></div>)}
-          {day === today && <div className="now-line" style={{ top: `${minutesNow / 60 * HOUR_HEIGHT}px` }}><span className="sr-only">Now {now.slice(11)}</span></div>}
+          {day === today && <div className="now-line" style={{ top: `${minutesNow / 60 * HOUR_HEIGHT}px` }}><span className="sr-only">{t.calendar.now(now.slice(11))}</span></div>}
         </div>)}</div>
       </div>
     </div>
