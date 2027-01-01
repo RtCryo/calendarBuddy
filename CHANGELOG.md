@@ -1,5 +1,12 @@
 # Changelog
 
+## [3.3.0](https://github.com/RtCryo/calendarBuddy/compare/v3.2.0...v3.3.0) (2027-01-01)
+
+
+### Features
+
+* **ui:** show one whole month, messages behind a bell, and an icon bar ([#82](https://github.com/RtCryo/calendarBuddy/issues/82)) ([0015150](https://github.com/RtCryo/calendarBuddy/commit/001515012444a3b82c7a149814fa92e2c1848866))
+
 ## [3.2.0](https://github.com/RtCryo/calendarBuddy/compare/v3.1.1...v3.2.0) (2026-12-31)
 
 
