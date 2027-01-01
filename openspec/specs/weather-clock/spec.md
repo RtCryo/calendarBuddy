@@ -81,7 +81,7 @@ The browser SHALL request weather directly from the weather service and send onl
 - **THEN** the request has no `Authorization`, `Cookie`, or `Referer` header and names no member or appointment
 
 ### Requirement: Time and weather are the idle screen of smaller windows
-At 1200 px or less, the time and weather SHALL be shown on a screen that covers the whole window with a very large time, the date, and, when a weather place is set, its name, the current temperature and condition, today's lowest and highest temperature, and the credited source. The coming hours and next days SHALL NOT be shown there. Without a place, while loading, and when the weather is not available, it SHALL show the time and date with the prompt or status. It SHALL appear on the calendar page in every view when the user does not click, touch, type, or scroll for the pause the family chose, and at once when the user activates the weather and time at the top of the calendar. An open day, appointment details, or menu SHALL close when it appears. It SHALL NOT appear by itself while the editor, a follow-up step, or any other dialog except the menu is open, or when the family chose never. Moving the mouse alone SHALL NOT count as use. Loading the page SHALL show the calendar first.
+At 1200 px or less, the time and weather SHALL be shown on a screen that covers the whole window with a very large time, the date, and, when a weather place is set, its name, the current temperature and condition, today's lowest and highest temperature, and the credited source. The coming hours and next days SHALL NOT be shown there. Without a place, while loading, and when the weather is not available, it SHALL show the time and date with the prompt or status. It SHALL appear on the calendar page in every view when the user does not click, touch, type, or scroll for the pause the family chose, and at once when the user activates the weather and time at the top of the calendar. An open day, appointment details, or menu SHALL close when it appears. It SHALL NOT appear by itself while the editor, a follow-up step, or any other dialog except the menu is open, or when the family chose never. Moving the mouse alone SHALL NOT count as use. A conversation with the voice assistant SHALL count as use from its beginning to its end; the pause SHALL start when it has ended. Loading the page SHALL show the calendar first.
 
 A press anywhere, Escape, Enter, or a day shown by the voice assistant SHALL hide it and show the calendar with the period, view, and filter it had; the press SHALL NOT activate what lies under it. The link to the source of the weather data and the choice of a place SHALL keep their own function. It SHALL be named for assistive technology and contain a button that shows the calendar; focus SHALL move into it when it appears and back to the calendar when it is hidden. It SHALL NOT add a step to the browser history.
 
@@ -114,6 +114,10 @@ The voice button SHALL stay visible and usable above it, and a press on it SHALL
 #### Scenario: Wide window
 - **WHEN** the calendar is unused in a window of 1400 px
 - **THEN** the time and weather appear in the panel only, as before
+
+#### Scenario: Talk to the calendar
+- **WHEN** a user talks with the voice assistant for longer than the pause without touching the calendar
+- **THEN** the idle screen does not appear during the conversation, and it appears after the pause that follows it
 
 ### Requirement: The calendar of smaller windows shows weather and time
 At 1200 px or less, the line at the top of the calendar page SHALL show the current time, updated every minute, and, when a weather place is set and its weather is known, the current temperature with an icon of the condition. Both SHALL be one button whose accessible name says the time, the temperature, and the condition, and that it opens the time and weather. Without a place or weather, the time SHALL be shown alone, without a prompt or an error.

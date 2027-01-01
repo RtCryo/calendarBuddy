@@ -1,7 +1,8 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
-import { Link, useLocation, useNavigate, useNavigationType, useSearchParams } from 'react-router-dom'
+import { useLocation, useNavigate, useNavigationType, useSearchParams } from 'react-router-dom'
 import { calendarApi, DEFAULT_DAY_PANEL_SECONDS, familyApi, GRAPHITE, type Appointment, type Member } from '../api/calendar'
 import { useAccount } from '../account/context'
+import { useFamilyReport } from '../messages/context'
 import { Dialog } from '../components/Dialog'
 import { IconButton } from '../components/IconButton'
 import { layerOf, type Layer } from '../components/layers'
@@ -11,18 +12,19 @@ import { AgendaView } from '../calendar/AgendaView'
 import { AppointmentFlow, type FlowTarget } from '../calendar/AppointmentFlow'
 import { CalendarBar, type View } from '../calendar/CalendarBar'
 import { eventKey } from '../calendar/appearance'
-import { add, display, headingMonth, monday, parse, spanOf, stepMonth, toLocal } from '../calendar/dates'
+import { add, addMonths, display, monday, parse, spanOf, toLocal } from '../calendar/dates'
 import { dayColorStyle } from '../calendar/dayColors'
 import { DayPanel } from '../calendar/DayPanel'
 import { MemberBadge } from '../calendar/MemberMarkers'
 import { useIdle } from '../calendar/useIdle'
-import { monthWeeks } from '../calendar/layout'
+import { monthRange, monthWeeks } from '../calendar/layout'
 import { MonthView } from '../calendar/MonthView'
 import { NARROW, PHONE, useMediaQuery, WIDE } from '../calendar/useMediaQuery'
+import { useSwipe } from '../calendar/useSwipe'
 import { useNow } from '../calendar/useNow'
 import type { ViewProps } from '../calendar/viewProps'
 import { WeekView } from '../calendar/WeekView'
-import { useDataChanged } from '../voice/changes'
+import { useConversation, useDataChanged } from '../voice/changes'
 import { ClosedDay } from '../weather/ClosedDay'
 import { IdleScreen } from '../weather/IdleScreen'
 import { NowButton } from '../weather/NowButton'
@@ -38,7 +40,7 @@ const validDay = (value: string | null) => value && /^\d{4}-\d{2}-\d{2}$/.test(v
 
 /** Narrow screens name months in short, so the heading keeps one line and nothing below it moves. */
 function periodLabel(view: View, shown: string, from: string, to: string, narrow: boolean) {
-  if (view === 'month') return display(`${headingMonth(shown)}-01`, { month: 'long', year: 'numeric' })
+  if (view === 'month') return display(`${shown.slice(0, 7)}-01`, { month: 'long', year: 'numeric' })
   const last = add(to, -1)
   const month = narrow ? 'short' : 'long'
   const full = display(last, { day: 'numeric', month, year: 'numeric' })
@@ -47,7 +49,7 @@ function periodLabel(view: View, shown: string, from: string, to: string, narrow
 }
 
 function range(view: View, shown: string): [string, string] {
-  if (view === 'month') return [add(monday(shown), -14), add(monday(shown), 21)]
+  if (view === 'month') return monthRange(shown)
   if (view === 'week') return [monday(shown), add(monday(shown), 7)]
   return [shown, add(shown, 30)]
 }
@@ -61,6 +63,7 @@ type OpenFlow = { id: number; target: FlowTarget; container: 'panel' | 'dialog' 
 export function CalendarPage() {
   const [params, setParams] = useSearchParams()
   const { account, reload } = useAccount()
+  const reportFamily = useFamilyReport()
   const wide = useMediaQuery(WIDE)
   const narrow = useMediaQuery(NARROW)
   const phone = useMediaQuery(PHONE)
@@ -119,6 +122,7 @@ export function CalendarPage() {
     if (ticket > applied.current) {
       applied.current = ticket
       setLoaded({ view, from, to, member: memberId, extra, members, events: all })
+      reportFamily(members.length > 0)
       setError('')
     }
     return all
@@ -199,8 +203,8 @@ export function CalendarPage() {
   /** The period after `target` is selected: the shown one while it holds the day. */
   const periodFor = (target: string, current: string, currentView: View) => {
     const [first, end] = range(currentView, current)
-    const sameCenter = currentView === 'month' ? monday(current) === monday(target) : currentView === 'week'
-    return target >= first && target < end && !sameCenter ? current : target
+    const samePeriod = currentView === 'month' ? current.slice(0, 7) === target.slice(0, 7) : currentView === 'week'
+    return target >= first && target < end && !samePeriod ? current : target
   }
   const select = (target: string) => {
     const copy = new URLSearchParams(params)
@@ -213,10 +217,11 @@ export function CalendarPage() {
   }
   const chooseDay = (target: string) => guard(() => { closePanelFlow(); select(target) })
   const step = (direction: number) => {
-    const move = (value: string) => view === 'month' ? stepMonth(value, direction) : add(value, direction * (view === 'week' ? 7 : 30))
+    const move = (value: string) => view === 'month' ? addMonths(value, direction) : add(value, direction * (view === 'week' ? 7 : 30))
     update(copy => place(copy, move(day), move(shown)))
   }
-  const moveWeek = (weeks: number) => update(copy => place(copy, day, add(shown, weeks * 7)))
+  const swiped = useRef<HTMLDivElement>(null)
+  const moveMonth = (to: number | string) => update(copy => place(copy, day, typeof to === 'string' ? to : addMonths(shown, to)))
   const goToday = () => update(copy => {
     place(copy, today, today)
     // Smaller windows only show the current week; the sheet would cover it.
@@ -343,7 +348,9 @@ export function CalendarPage() {
   }, [flow])
 
   const gridView = loaded?.view ?? view
-  const gridShown = loaded ? add(loaded.from, loaded.view === 'month' ? 14 : 0) : shown
+  // The first week may start in the month before; the second never does.
+  const gridShown = loaded ? add(loaded.from, loaded.view === 'month' ? 7 : 0) : shown
+  useSwipe(swiped, small, gridShown, step)
   const gridDays = loaded ? Array.from({ length: gridView === 'week' ? 7 : 30 }, (_, index) => add(loaded.from, index)) : []
   const common: ViewProps = { members, generalColor, events, today, now, selected: closed ? null : day, onSelect: chooseDay, onOpen: openEvent }
   const inPanel = wide && flow?.container === 'panel'
@@ -365,7 +372,9 @@ export function CalendarPage() {
     update(copy => copy.delete('day'), true)
   }
   // Only what is merely read closes by itself: the calendar, the day's list, and an appointment's details.
-  const restable = !discard && (small ? !idle && (!flow || reading) : !omitted && (flow ? reading : !closed))
+  // A conversation is use as well, without any touch.
+  const talking = useConversation()
+  const restable = !talking && !discard && (small ? !idle && (!flow || reading) : !omitted && (flow ? reading : !closed))
   useIdle(restable ? account?.dayPanelSeconds ?? DEFAULT_DAY_PANEL_SECONDS : 0, rest, params.toString())
   useEffect(() => {
     if (small || !closed || flow || !focusTime.current) return
@@ -390,14 +399,13 @@ export function CalendarPage() {
   const notices = <>
     {error && <div role="alert" className="notice notice-error">{error}
       <button type="button" className="button button-secondary" onClick={() => setAttempt(value => value + 1)}>Retry</button></div>}
-    {!loading && !error && members.length === 0 && <div className="notice notice-info" role="status">
-      Add family members to assign appointments to them. <Link to="/settings">Go to Settings</Link></div>}
     {/* Lies in the gap above the calendar: coming and going, it moves nothing. */}
-    <p className="period-status" role="status">{loading ? 'Loading appointments…' : empty ? 'No appointments in this period.' : ''}</p>
+    {/* An empty calendar shows by itself; only a screen reader has to be told. */}
+    <p className={loading && !small ? 'period-status' : 'sr-only'} role="status">{loading ? 'Loading appointments…' : empty ? 'No appointments in this period.' : ''}</p>
   </>
   const calendar = loaded && !error && <>
-    {gridView === 'month' && <MonthView {...common} weeks={monthWeeks(gridShown)} month={headingMonth(gridShown)}
-      narrow={small ? phone : narrow} equal={narrow} least={small ? 2 : 3} onMoveWeek={moveWeek} wheel={wide} />}
+    {gridView === 'month' && <MonthView {...common} weeks={monthWeeks(gridShown)} month={gridShown.slice(0, 7)}
+      narrow={small ? phone : narrow} onMoveMonth={moveMonth} wheel={wide} />}
     {gridView === 'week' && <WeekView {...common} days={gridDays} narrow={narrow} focus={day} />}
     {gridView === 'agenda' && <AgendaView {...common} days={gridDays} />}
   </>
@@ -416,9 +424,9 @@ export function CalendarPage() {
       <header className="calendar-line">{heading}
         <NowButton time={now.slice(11, 16)} forecast={weather.forecast} onClick={() => setIdle(true)} /></header>
       <div className="calendar-notices">{notices}</div>
-      <div className={`calendar-layout view-${gridView}`}><div className="calendar-main">{calendar}</div></div>
+      <div className={`calendar-layout view-${gridView}`}><div ref={swiped} className="calendar-main">{calendar}</div></div>
       <CalendarBar key={idle ? 'idle' : 'shown'} views={views} view={view} onView={chooseView} members={members} memberId={memberId}
-        onMember={id => update(copy => set(copy, 'member', id ? String(id) : null))} onStep={step} onToday={goToday} canAdd={!!loaded} onNew={openNew} />
+        onMember={id => update(copy => set(copy, 'member', id ? String(id) : null))} today={today} onStep={step} onToday={goToday} canAdd={!!loaded} onNew={openNew} />
     </div>
     {(sheetDay || flow) && <Dialog labelledBy={flow ? 'appointment-title' : 'day-title'} className="sheet" layer
       backdropClassName={`sheet-backdrop${sheetReading ? ' reading' : ''}`}

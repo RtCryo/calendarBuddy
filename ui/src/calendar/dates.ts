@@ -131,23 +131,12 @@ export function relativeDay(day: string, today: string) {
   return distance > 0 ? `In ${distance} days` : `${-distance} days ago`
 }
 
-const addMonths = (text: string, months: number) => {
+export const addMonths = (text: string, months: number) => {
   const date = parse(`${text.slice(0, 7)}-01`)
   date.setUTCMonth(date.getUTCMonth() + months)
   const month = iso(date).slice(0, 7)
   const last = new Date(Date.UTC(date.getUTCFullYear(), date.getUTCMonth() + 1, 0)).getUTCDate()
   return `${month}-${String(Math.min(Number(text.slice(8)), last)).padStart(2, '0')}`
-}
-
-/** The month a month view centered on this day is named after: that of its week's Thursday. */
-export const headingMonth = (day: string) => add(monday(day), 3).slice(0, 7)
-
-/** Moves a day by whole headings: the result's week is named after the month that many later. */
-export function stepMonth(day: string, months: number) {
-  const target = addMonths(`${headingMonth(day)}-${day.slice(8)}`, months)
-  const heading = headingMonth(target)
-  if (heading < target.slice(0, 7)) return add(target, 7)
-  return heading > target.slice(0, 7) ? add(target, -7) : target
 }
 
 export const addMinutes = (local: string, minutes: number) => new Date(Date.parse(`${local}:00Z`) + minutes * 60000).toISOString().slice(0, 16)

@@ -30,10 +30,8 @@ it('draws every appointment from its fill, darkens the passed share, and outline
   expect(rule('.week-wrap .appointment:focus-visible')).toContain('outline-offset:-3px; box-shadow:inset 0 0 0 4px white')
 })
 
-it('gives smaller windows the least row heights, titles without times when narrow, and the voice button its place', () => {
-  expect(css).toContain('.compact-page .month-grid { min-height:418px; grid-template-rows:26px 64px 64px minmax(88px,1.2fr) repeat(2,minmax(88px,1fr)); }')
-  expect(css).toContain('.compact-page .month-grid { min-height:466px; grid-template-rows:26px repeat(5,minmax(88px,1fr)); }')
-  expect(css).toContain('.compact-page .month-grid { min-height:274px; grid-template-rows:26px repeat(5,minmax(48px,1fr)); padding:4px; }')
+it('fits all weeks of a month into smaller windows, and gives them titles without times when narrow, and the voice button its place', () => {
+  expect(css).toContain('.compact-page .month-grid { min-height:calc(26px + var(--weeks) * 48px); grid-template-rows:26px repeat(var(--weeks),minmax(48px,1fr)); }')
   expect(css).toContain('@media (max-width:769px) { .compact-page .month-grid .entry-time { display:none; } }')
-  expect(css).toContain('.app-shell:has(.compact-page) { --homebuddy-voice-right:16px; --homebuddy-voice-bottom:8px; }')
+  expect(css).toContain('.app-shell:has(.compact-page) { --homebuddy-voice-size:76px; --homebuddy-voice-right:50%; --homebuddy-voice-shift:50%; --homebuddy-voice-bottom:18px;')
 })

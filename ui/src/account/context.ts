@@ -4,6 +4,8 @@ import type { Account } from '../api/calendar'
 export type AccountState = {
   /** Null while loading or when the settings could not be loaded. */
   account: Account | null
+  /** Whether the first loading has ended, well or not. */
+  ready?: boolean
   setAccount: (account: Account) => void
   /** Reads the settings again, so changes made on another device show up. */
   reload: () => Promise<void>

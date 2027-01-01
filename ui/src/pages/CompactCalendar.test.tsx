@@ -8,6 +8,7 @@ import { accountApi, calendarApi, familyApi, type Account, type Appointment } fr
 import { AppRoutes } from '../App'
 import { resetSession } from '../auth/session'
 import { resetViewport, setViewport, signIn } from '../test-utils'
+import { announceConversation } from '../voice/changes'
 import { resetWeatherCache } from '../weather/openMeteo'
 
 /** Wednesday, 14 October 2026, 13:10 in Berlin. */
@@ -163,14 +164,14 @@ it('shows the time alone without a place and without weather', async () => {
 it('shows initials for the family, counts those that do not fit, and filters by a choice', async () => {
   await open('/calendar', {}, family)
   const button = screen.getByRole('button', { name: 'Show: Whole family' })
-  expect(button).toHaveTextContent('ABL+3')
+  expect(button).toHaveTextContent('AB+4')
   await userEvent.click(button)
   const group = screen.getByRole('group', { name: 'Show' })
   expect(within(group).getByRole('button', { name: /Whole family/ })).toHaveAttribute('aria-pressed', 'true')
   await userEvent.click(within(group).getByRole('button', { name: /Anna/ }))
   expect(screen.queryByRole('group', { name: 'Show' })).not.toBeInTheDocument()
   expect(at()).toBe('/calendar?member=1')
-  expect(screen.getByRole('button', { name: 'Show: Anna' })).toHaveTextContent('AAnna')
+  expect(screen.getByRole('button', { name: 'Show: Anna' })).toHaveTextContent(/^A$/)
   await press('Show: Anna')
   await userEvent.keyboard('{Escape}')
   expect(screen.queryByRole('group', { name: 'Show' })).not.toBeInTheDocument()
@@ -183,26 +184,44 @@ it('works without family members', async () => {
   expect(within(screen.getByRole('group', { name: 'Show' })).getAllByRole('button')).toHaveLength(1)
 })
 
-it('makes the view switch one button where three do not fit', async () => {
-  setViewport(601)
+it.each([961, 601, 360])('has every control as an icon without text at %i px', async width => {
+  setViewport(width)
   await open()
-  expect(screen.queryByRole('group', { name: 'View' })).not.toBeInTheDocument()
-  await press('View: Month')
-  await userEvent.click(within(screen.getByRole('group', { name: 'View' })).getByRole('button', { name: 'Week' }))
+  const bar = document.querySelector<HTMLElement>('.calendar-bar')!
+  for (const button of bar.querySelectorAll('.icon-button')) expect(button.textContent).toBe(button.getAttribute('aria-label') === 'Today' ? '14' : '')
+  await press('Week')
   expect(at()).toBe('/calendar?view=week')
-  expect(screen.getByRole('button', { name: 'View: Week' })).toHaveTextContent('Week')
-  await press('View: Week')
-  await userEvent.click(screen.getByRole('heading', { level: 1 }))
-  expect(screen.queryByRole('group', { name: 'View' })).not.toBeInTheDocument()
 })
 
-it('shows titles from 600 px and dots below, with all weeks alike up to 680 px', async () => {
-  for (const [width, titles, compact] of [[961, true, 2], [601, true, 0], [599, false, 0]] as const) {
+const swipe = (x: number, y = 0, pointerType = 'touch') => {
+  const from = { pointerId: 1, isPrimary: true, pointerType, clientX: 400, clientY: 300 }
+  fireEvent(document.querySelector('.month-grid,.week-wrap,.agenda-list')!, pointer('pointerdown', from))
+  fireEvent(window, pointer('pointerup', { ...from, clientX: 400 + x, clientY: 300 + y }))
+}
+// jsdom's pointer events drop the coordinates.
+const pointer = (type: string, values: object) => Object.assign(new Event(type, { bubbles: true }), values)
+
+it('turns to the next and the previous period with a finger, like the buttons', async () => {
+  await open()
+  swipe(-120)
+  await waitFor(() => expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('November 2026'))
+  swipe(120)
+  await waitFor(() => expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('October 2026'))
+})
+
+it('does not turn for a short, a steep, or a mouse movement', async () => {
+  await open()
+  const before = at()
+  swipe(-40); swipe(-120, 90); swipe(-120, 0, 'mouse')
+  expect(at()).toBe(before)
+})
+
+it('shows titles from 600 px and dots below', async () => {
+  for (const [width, titles] of [[961, true], [601, true], [599, false]] as const) {
     setViewport(width)
     await open()
     const grid = screen.getByRole('grid')
     expect(within(grid).queryByText('Piano') !== null, `${width}`).toBe(titles)
-    expect(grid.querySelectorAll('.month-week.compact'), `${width}`).toHaveLength(compact)
     cleanup(); resetSession()
   }
 })
@@ -347,6 +366,8 @@ it('keeps the shown period when the saved day lies in it', async () => {
   await press('Edit')
   await userEvent.type(title(), '!')
   await press('Save')
+  // The sheet of before is replaced once the history has gone back.
+  await act(() => new Promise(done => setTimeout(done, 100)))
   expect(await screen.findByRole('dialog', { name: 'Wed, 14 October' })).toBeInTheDocument()
   await back()
   expect(sheet()).not.toBeInTheDocument()
@@ -394,6 +415,18 @@ it.each(['', '?view=week', '?view=agenda'])('appears after the pause in /calenda
   expect(idle()).toHaveTextContent('9° to 15° today')
   expect(idle()).toHaveTextContent('Berlin, Germany')
   expect(within(idle()!).getByRole('button', { name: /show the calendar/ })).toHaveFocus()
+})
+
+it('does not appear during a conversation, but after the pause that follows it', async () => {
+  await open()
+  act(() => announceConversation(true))
+  await later(200000)
+  expect(idle()).not.toBeInTheDocument()
+  act(() => announceConversation(false))
+  await later(50000)
+  expect(idle()).not.toBeInTheDocument()
+  await later(11000)
+  expect(idle()).toBeInTheDocument()
 })
 
 it('closes the day, details, and the menu, and a press shows the calendar as it was', async () => {

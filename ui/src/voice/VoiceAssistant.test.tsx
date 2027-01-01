@@ -16,6 +16,7 @@ type Options = {
   pageActions: { name: string; run: (args: Record<string, unknown>) => void }[]
   onChanged: (products: string[]) => void
   onUnauthorized: () => void
+  onConversation: (active: boolean) => void
 }
 
 let options: Options | undefined
@@ -69,6 +70,20 @@ it('shows the calendar the assistant asks for and reports the view', async () =>
   expect(options!.getView()).toEqual({ page: 'calendar', date: '2026-11-03', day: 'open', view: 'week', member: '1' })
   act(() => options!.pageActions[0].run({ member: 0 }))
   await waitFor(() => expect(options!.getView()).toEqual({ page: 'calendar', date: '2026-11-03', day: 'open', view: 'week' }))
+})
+
+it('keeps the day open during a conversation', async () => {
+  setViewport(1440)
+  vi.useFakeTimers({ shouldAdvanceTime: true })
+  openAt('/calendar?day=open')
+  await waitFor(() => expect(options).toBeDefined())
+  await screen.findByRole('grid')
+  act(() => options!.onConversation(true))
+  await act(() => vi.advanceTimersByTimeAsync(200_000))
+  expect(options!.getView()).toEqual({ page: 'calendar', day: 'open' })
+  act(() => options!.onConversation(false))
+  await act(() => vi.advanceTimersByTimeAsync(61_000))
+  expect(options!.getView()).toEqual({ page: 'calendar' })
 })
 
 it('reloads after a voice change and keeps the open dialog and its input', async () => {
