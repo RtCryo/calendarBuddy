@@ -1,11 +1,12 @@
 import { useEffect, useRef, useState, type CSSProperties } from 'react'
 import type { Member } from '../api/calendar'
 import { appearance, eventKey, isOver, memberFill } from './appearance'
-import { add, addMonths, fullDate, timeLabel, weekdayNames } from './dates'
+import { add, addMonths, fullDate, monthShort, timeLabel, weekdayNames } from './dates'
 import { dayName, dayState } from './dayName'
 import { eventsOn, layoutWeek, type Lane } from './layout'
 import { DayDots } from './MemberMarkers'
 import type { ViewProps } from './viewProps'
+import { useTexts } from '../i18n/language'
 
 /** Heights of a day's number line and of one appointment row with the gap below it, matching the stylesheet. */
 const ROOMY = { number: 33, row: 27, gap: 3 }
@@ -35,19 +36,19 @@ type WeekProps = ViewProps & {
   onKey: (event: React.KeyboardEvent, day: string) => void
 }
 
-const shortMonth = (day: string) => fullDate(day).split(' ')[2].slice(0, 3)
-
 /** An appointment in a cell, for reading only: a click falls through to the day, whose panel opens it. */
 function Entry({ item, past, members, generalColor, now }: { item: Lane; past: boolean; members: Member[]; generalColor: string; now: string }) {
+  const t = useTexts()
   const { event, bar } = item
   return <span data-entry={eventKey(event)} className={`lane appointment ${bar ? 'bar' : 'entry'}${past || isOver(event, now) ? ' over' : ''}`}
     style={{ ...memberFill(appearance(event, members, generalColor).colors), '--row': item.row, '--span': item.to - item.from + 1 } as CSSProperties}>
-    {!bar && <span className="entry-time">{timeLabel(event)}</span>}
+    {!bar && <span className="entry-time">{timeLabel(event, t)}</span>}
     <span className="entry-title">{event.title}{event.recurring && <span aria-hidden="true"> ↻</span>}</span>
   </span>
 }
 
 function Week({ week, month, narrow, members, generalColor, events, today, now, selected, onSelect, onKey }: WeekProps) {
+  const t = useTexts()
   const [row, rows, tight] = useRows()
   const layout = narrow ? null : layoutWeek(week, events, rows)
   return <div role="row" ref={row} className={`month-week${tight ? ' tight' : ''}`}>
@@ -60,18 +61,18 @@ function Week({ week, month, narrow, members, generalColor, events, today, now, 
       return <div key={day} role="gridcell" aria-current={isToday ? 'date' : undefined} aria-selected={day === selected}
         className={`month-day ${dayState(day, today, selected)}${other ? ' other-month' : ''}`}>
         <button type="button" className="day-select" data-day={day} onClick={() => onSelect(day)} onKeyDown={event => onKey(event, day)}
-          aria-label={dayName(day, today, dayEvents, members, narrow)}>
+          aria-label={dayName(day, today, dayEvents, members, t, narrow)}>
           <span className="day-label">
             <span className="day-number">{Number(day.slice(-2))}</span>
-            {named && <span className="day-month">{shortMonth(day)}</span>}
-            {isToday && !narrow && <span className="today-word">Today</span>}
+            {named && <span className="day-month">{monthShort(day, t)}</span>}
+            {isToday && !narrow && <span className="today-word">{t.common.today}</span>}
           </span>
           {narrow && <DayDots events={dayEvents} members={members} generalColor={generalColor} />}
         </button>
         {layout?.items.filter(item => item.from === index).map(item =>
           <Entry key={eventKey(item.event)} item={item} past={week[item.to] < today} members={members} generalColor={generalColor} now={now} />)}
         {more > 0 && <button type="button" className="lane more-button" style={{ '--row': rows - 1, '--span': 1 } as CSSProperties}
-          onClick={() => onSelect(day)} aria-label={`${more} more appointments on ${fullDate(day)}`}>+{more} more</button>}
+          onClick={() => onSelect(day)} aria-label={t.calendar.moreOn(more, fullDate(day, t))}>{t.calendar.more(more)}</button>}
       </div>
     })}
   </div>
@@ -85,6 +86,7 @@ export function MonthView({ weeks, month, narrow, onMoveMonth, wheel, ...props }
   onMoveMonth: (to: number | string) => void
   wheel: boolean
 }) {
+  const t = useTexts()
   const grid = useRef<HTMLDivElement>(null)
   const pendingFocus = useRef<string | null>(null)
   const move = useRef(onMoveMonth)
@@ -134,10 +136,10 @@ export function MonthView({ weeks, month, narrow, onMoveMonth, wheel, ...props }
     }
   }
 
-  return <div ref={grid} className="month-grid surface" style={{ '--weeks': weeks.length } as CSSProperties} role="grid" aria-label="Month calendar">
-    <div role="row" className="weekday-row">{weekdayNames.map(day => <div key={day} className="weekday-heading" role="columnheader">
-      <span aria-hidden="true">{narrow ? day[0] : day[0] + day.slice(1, 3).toLowerCase()}</span>
-      <span className="sr-only">{day[0] + day.slice(1).toLowerCase()}</span></div>)}</div>
+  return <div ref={grid} className="month-grid surface" style={{ '--weeks': weeks.length } as CSSProperties} role="grid" aria-label={t.calendar.monthGrid}>
+    <div role="row" className="weekday-row">{weekdayNames.map((day, index) => <div key={day} className="weekday-heading" role="columnheader">
+      <span aria-hidden="true">{(narrow ? t.dates.weekdaysNarrow : t.dates.weekdaysShort)[index]}</span>
+      <span className="sr-only">{t.dates.weekdays[index]}</span></div>)}</div>
     {weeks.map((week, index) => <Week key={index} {...props} week={week} month={month} narrow={narrow} onKey={onKey} />)}
   </div>
 }

@@ -18,7 +18,7 @@ export type AppointmentInput = Omit<Appointment, 'appointmentId' | 'occurrenceDa
 
 export type WeatherPlace = { name: string; latitude: number; longitude: number }
 export type DayColors = { past: string; today: string; coming: string; selected: string }
-export type Account = { email: string; timeZone: string; weatherPlace?: WeatherPlace | null; dayColors?: DayColors; dayPanelSeconds?: number; generalColor?: string }
+export type Account = { email: string; timeZone: string; weatherPlace?: WeatherPlace | null; dayColors?: DayColors; dayPanelSeconds?: number; generalColor?: string; language?: string }
 
 /** After how many unused seconds the day gives way to time and weather, unless the family chose otherwise. */
 export const DEFAULT_DAY_PANEL_SECONDS = 60
@@ -28,6 +28,7 @@ export const accountApi = {
   setWeatherPlace: async (place: WeatherPlace) => (await api.put<Account>('/account/weather-place', place)).data,
   clearWeatherPlace: async () => (await api.delete<Account>('/account/weather-place')).data,
   setDayPanelSeconds: async (seconds: number) => (await api.put<Account>('/account/day-panel', { seconds })).data,
+  setLanguage: async (language: string) => (await api.put<Account>('/account/language', { language })).data,
   setGeneralColor: async (color: string) => (await api.put<Account>('/account/general-color', { color })).data,
   setDayColors: async (colors: DayColors) => (await api.put<Account>('/account/day-colors', colors)).data,
   resetDayColors: async () => (await api.delete<Account>('/account/day-colors')).data,

@@ -6,6 +6,7 @@ import type { Appointment, Member } from '../api/calendar'
 import { add, relativeDay, shortDate } from './dates'
 import { EventList } from './EventRow'
 import { eventsOn } from './layout'
+import { useTexts } from '../i18n/language'
 
 const FADE_AFTER = 3000
 
@@ -23,6 +24,7 @@ export function DayPanel({ day, today, now, members, generalColor, events, ready
   onClose: () => void
   onOpen: (event: Appointment) => void
 }) {
+  const t = useTexts()
   const [shown, setShown] = useState(false)
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined)
   const restart = () => {
@@ -32,7 +34,6 @@ export function DayPanel({ day, today, now, members, generalColor, events, ready
   useEffect(() => () => clearTimeout(timer.current), [])
 
   const list = eventsOn(events, day)
-  const count = !ready ? 'loading' : list.length === 1 ? '1 appointment' : `${list.length || 'no'} appointments`
 
   return <div className="day-view" onPointerDown={() => { setShown(true); restart() }}
     onPointerMove={() => { if (shown) restart() }} onFocus={() => { if (shown) restart() }}
@@ -41,16 +42,16 @@ export function DayPanel({ day, today, now, members, generalColor, events, ready
       if (event.key === 'Escape') { event.stopPropagation(); onClose() }
     }}>
     <header className="day-header">
-      <Stepper label="Day" previousLabel="Previous day" nextLabel="Next day" onPrevious={() => onStep(add(day, -1))} onNext={() => onStep(add(day, 1))} />
-      <div className="day-title"><h2 id="day-title" tabIndex={-1} data-panel-heading>{shortDate(day)}</h2>
-        <p>{relativeDay(day, today)}, {count}</p></div>
-      <IconButton label="Close day" icon={<CloseIcon />} className={`quiet day-close${shown || sheet ? '' : ' faded'}`} onClick={onClose} />
+      <Stepper label={t.day.label} previousLabel={t.day.previous} nextLabel={t.day.next} onPrevious={() => onStep(add(day, -1))} onNext={() => onStep(add(day, 1))} />
+      <div className="day-title"><h2 id="day-title" tabIndex={-1} data-panel-heading>{shortDate(day, t)}</h2>
+        <p>{t.day.summary(relativeDay(day, today, t), ready ? list.length : null)}</p></div>
+      <IconButton label={t.day.close} icon={<CloseIcon />} className={`quiet day-close${shown || sheet ? '' : ' faded'}`} onClick={onClose} />
     </header>
     <div className="panel-scroll">
       {ready && (list.length
         ? <EventList events={list} day={day} today={today} now={now} members={members} generalColor={generalColor} onOpen={onOpen} />
-        : <div className="free-day"><CalendarIcon size={36} /><h3>Nothing planned</h3>
-            <p>{members.length > 1 ? 'The whole family is free.' : 'This day is free.'}</p></div>)}
+        : <div className="free-day"><CalendarIcon size={36} /><h3>{t.day.freeTitle}</h3>
+            <p>{members.length > 1 ? t.day.freeFamily : t.day.free}</p></div>)}
     </div>
   </div>
 }

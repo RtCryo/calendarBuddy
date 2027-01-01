@@ -9,7 +9,10 @@ import java.util.UUID;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-/** Reads and changes the settings a family shares: the weather place, colors, and day panel. */
+/**
+ * Reads and changes the settings a family shares: the weather place, colors, day panel, and
+ * language.
+ */
 @Service
 public class AccountSettingsService {
     private static final Set<String> MEMBER_COLORS =
@@ -17,6 +20,10 @@ public class AccountSettingsService {
 
     /** The default color of general appointments, which members and days cannot have. */
     public static final String GRAPHITE = "graphite";
+
+    static final String DEFAULT_LANGUAGE = "en";
+
+    private static final Set<String> LANGUAGES = Set.of(DEFAULT_LANGUAGE, "de");
 
     private static final int MAX_PLACE_NAME = 200;
 
@@ -81,6 +88,19 @@ public class AccountSettingsService {
         }
         Account account = find(id);
         account.setGeneralColor(color);
+        return account;
+    }
+
+    /**
+     * Only the UI follows the language; the answers of the API and the voice tools stay English.
+     */
+    @Transactional
+    public Account setLanguage(UUID id, String language) {
+        if (language == null || !LANGUAGES.contains(language)) {
+            FieldErrorsException.throwIfAny(Map.of("language", "Choose en or de"));
+        }
+        Account account = find(id);
+        account.setLanguage(language);
         return account;
     }
 

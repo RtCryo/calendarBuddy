@@ -18,7 +18,8 @@ public class AccountController {
             WeatherPlace weatherPlace,
             DayColors dayColors,
             int dayPanelSeconds,
-            String generalColor) {
+            String generalColor,
+            String language) {
         private static final int DEFAULT_DAY_PANEL_SECONDS = 60;
 
         static AccountResponse from(Account account) {
@@ -31,13 +32,18 @@ public class AccountController {
                     account.getDayPanelSeconds() == null
                             ? DEFAULT_DAY_PANEL_SECONDS
                             : account.getDayPanelSeconds(),
-                    AccountSettingsService.generalColor(account));
+                    AccountSettingsService.generalColor(account),
+                    account.getLanguage() == null
+                            ? AccountSettingsService.DEFAULT_LANGUAGE
+                            : account.getLanguage());
         }
     }
 
     public record DayPanelRequest(Integer seconds) {}
 
     public record GeneralColorRequest(String color) {}
+
+    public record LanguageRequest(String language) {}
 
     private final AccountSettingsService settings;
 
@@ -73,6 +79,13 @@ public class AccountController {
             @AuthenticationPrincipal AccountPrincipal account,
             @RequestBody GeneralColorRequest request) {
         return AccountResponse.from(settings.setGeneralColor(account.id(), request.color()));
+    }
+
+    @PutMapping("/language")
+    public AccountResponse setLanguage(
+            @AuthenticationPrincipal AccountPrincipal account,
+            @RequestBody LanguageRequest request) {
+        return AccountResponse.from(settings.setLanguage(account.id(), request.language()));
     }
 
     @PutMapping("/day-colors")

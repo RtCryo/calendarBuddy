@@ -1,5 +1,6 @@
 import { expect, it } from 'vitest'
 import type { Appointment, Member } from '../api/calendar'
+import { en } from '../i18n/en'
 import { appearance, eventName, memberFill } from './appearance'
 
 const family: Member[] = [{ id: 1, name: 'Anna', color: 'indigo' }, { id: 2, name: 'Ben', color: 'teal' },
@@ -25,7 +26,7 @@ it('gives a general appointment the family\'s color for these, and graphite to o
 
 it('says in the name of an appointment that it is general, but not of one with unknown participants', () => {
   const name = (participantIds: number[]) => eventName({ title: 'Chimney sweep', allDay: true, startDate: '2026-10-15', endDate: '2026-10-15',
-    participantIds, recurring: true } as Appointment, '2026-10-15', family)
+    participantIds, recurring: true } as Appointment, '2026-10-15', family, en)
   expect(name([])).toMatch(/Chimney sweep, general, repeats$/)
   expect(name([99])).toMatch(/Chimney sweep, repeats$/)
   expect(name([1])).toMatch(/Chimney sweep, with Anna, repeats$/)

@@ -12,8 +12,11 @@ import { useDataChanged } from '../voice/changes'
 import { ColorChoices } from './ColorChoices'
 import { GeneralColorDialog } from './GeneralColorDialog'
 import { SectionError } from './SectionError'
+import { useTexts } from '../i18n/language'
+import type { Texts } from '../i18n/en'
 
 export function FamilySection() {
+  const t = useTexts()
   const { account } = useAccount()
   const reportFamily = useFamilyReport()
   const generalColor = account?.generalColor ?? GRAPHITE
@@ -21,7 +24,7 @@ export function FamilySection() {
   const [members, setMembers] = useState<Member[]>([])
   const [counts, setCounts] = useState<Record<number, number>>({})
   const [loading, setLoading] = useState(true)
-  const [error, setError] = useState('')
+  const [error, setError] = useState<keyof Texts['settings']['family']['errors'] | ''>('')
   const [failed, setFailed] = useState(false)
   const [editing, setEditing] = useState<Member | 'new' | null>(null)
   const [name, setName] = useState('')
@@ -76,7 +79,7 @@ export function FamilySection() {
 
   const save = async (event: React.FormEvent) => {
     event.preventDefault()
-    if (!name.trim()) { setError('Enter a name.'); return }
+    if (!name.trim()) { setError('name'); return }
     setBusy(true)
     try {
       if (editing === 'new') await familyApi.create({ name: name.trim(), color })
@@ -84,7 +87,7 @@ export function FamilySection() {
       // Quiet, so the buttons stay and the closing dialog can return focus to them.
       setEditing(null)
       await reload(true)
-    } catch { setError('Member could not be saved. Check the name and try again.') }
+    } catch { setError('save') }
     finally { setBusy(false) }
   }
 
@@ -93,55 +96,55 @@ export function FamilySection() {
     setImpact(null)
     setError('')
     try { setImpact(await familyApi.impact(member.id)) }
-    catch { setError('Removal impact could not be loaded.') }
+    catch { setError('impact') }
   }
 
   const remove = async () => {
     if (!removing) return
     setBusy(true)
     try { await familyApi.remove(removing.id); await reload(true); setRemoving(null) }
-    catch { setError('Member could not be removed.') }
+    catch { setError('remove') }
     finally { setBusy(false) }
   }
 
   return <section className="surface settings-section" aria-labelledby="family-heading">
-    <header><div><h2 id="family-heading" tabIndex={-1} data-focus-fallback>Family</h2><p>Everyone gets a color in the calendar.</p></div>
-      <IconButton label="Add member" icon={<PlusIcon />} className="primary" disabled={loading || failed || members.length >= 20}
+    <header><div><h2 id="family-heading" tabIndex={-1} data-focus-fallback>{t.settings.family.title}</h2><p>{t.settings.family.hint}</p></div>
+      <IconButton label={t.settings.family.addMember} icon={<PlusIcon />} className="primary" disabled={loading || failed || members.length >= 20}
         onClick={() => openEditor('new')} /></header>
-    {failed ? <div role="alert" className="notice notice-error">Family members could not be loaded.
-      <button type="button" className="button button-secondary" onClick={() => void reload()}>Retry</button></div>
-      : loading ? <p role="status">Loading family members…</p> : <>
-        {members.length === 0 && <div className="section-empty"><h3>Your family starts here</h3><p>Members let you assign appointments to a person.</p>
-          <button type="button" className="button button-primary" onClick={() => openEditor('new')}>Add your first member</button></div>}
+    {failed ? <div role="alert" className="notice notice-error">{t.settings.family.loadFailed}
+      <button type="button" className="button button-secondary" onClick={() => void reload()}>{t.common.retry}</button></div>
+      : loading ? <p role="status">{t.settings.family.loading}</p> : <>
+        {members.length === 0 && <div className="section-empty"><h3>{t.settings.family.emptyTitle}</h3><p>{t.settings.family.empty}</p>
+          <button type="button" className="button button-primary" onClick={() => openEditor('new')}>{t.settings.family.addFirst}</button></div>}
         <ul className="settings-rows">{members.map(member => <li key={member.id}>
           <span className={`row-badge member-${member.color}`} aria-hidden="true">{initials(member.name)}</span>
-          <span className="row-text"><strong>{member.name}</strong><small>{counts[member.id] ?? 0} upcoming</small></span>
-          <IconButton label={`Edit ${member.name}`} icon={<EditIcon />} className="quiet" onClick={() => openEditor(member)} />
-          <IconButton label={`Remove ${member.name}`} icon={<TrashIcon />} className="quiet danger-text" onClick={() => void askRemove(member)} />
+          <span className="row-text"><strong>{member.name}</strong><small>{t.settings.family.upcoming(counts[member.id] ?? 0)}</small></span>
+          <IconButton label={t.settings.family.edit(member.name)} icon={<EditIcon />} className="quiet" onClick={() => openEditor(member)} />
+          <IconButton label={t.settings.family.remove(member.name)} icon={<TrashIcon />} className="quiet danger-text" onClick={() => void askRemove(member)} />
         </li>)}
           {account && <li>
             <span className={`row-badge member-${generalColor}`} aria-hidden="true"><CalendarIcon size={16} /></span>
-            <span className="row-text"><strong>General</strong><small>Without participants, {colorName(generalColor).toLowerCase()}</small></span>
-            <IconButton label="Change color for general appointments" icon={<EditIcon />} className="quiet" onClick={() => setChoosing(true)} />
+            <span className="row-text"><strong>{t.common.general}</strong><small>{t.settings.family.generalNote(colorName(generalColor, t))}</small></span>
+            <IconButton label={t.settings.family.changeGeneral} icon={<EditIcon />} className="quiet" onClick={() => setChoosing(true)} />
           </li>}</ul>
-        {!account && <SectionError message="The color of general appointments could not be loaded." />}
+        {!account && <SectionError message={t.settings.family.generalFailed} />}
       </>}
 
     {choosing && <GeneralColorDialog chosen={generalColor} members={members} onClose={() => setChoosing(false)} />}
 
     {editing && <Dialog labelledBy="member-dialog-title" onClose={() => setEditing(null)}>
-      <div className="dialog-header"><h2 id="member-dialog-title">{editing === 'new' ? 'Add family member' : `Edit ${editing.name}`}</h2>
-        <IconButton label="Close" icon={<CloseIcon />} className="quiet" onClick={() => setEditing(null)} /></div>
+      <div className="dialog-header"><h2 id="member-dialog-title">{editing === 'new' ? t.settings.family.addTitle : t.settings.family.edit(editing.name)}</h2>
+        <IconButton label={t.common.close} icon={<CloseIcon />} className="quiet" onClick={() => setEditing(null)} /></div>
       <form onSubmit={event => void save(event)} noValidate>
-        {error && <p role="alert" className="error-message">{error}</p>}
-        <label className="field">Name<input autoFocus maxLength={100} value={name} onChange={event => setName(event.target.value)} required /></label>
+        {error && <p role="alert" className="error-message">{t.settings.family.errors[error]}</p>}
+        <label className="field">{t.settings.family.name}<input autoFocus maxLength={100} value={name} onChange={event => setName(event.target.value)} required /></label>
         <ColorChoices choices={colors} chosen={color} onChoose={setColor} />
-        <div className="dialog-actions"><button type="button" className="button button-secondary" onClick={() => setEditing(null)}>Cancel</button>
-          <button className="button button-primary" disabled={busy}>Save</button></div></form></Dialog>}
+        <div className="dialog-actions"><button type="button" className="button button-secondary" onClick={() => setEditing(null)}>{t.common.cancel}</button>
+          <button className="button button-primary" disabled={busy}>{t.common.save}</button></div></form></Dialog>}
     {removing && <Dialog labelledBy="remove-title" onClose={() => setRemoving(null)}>
-      <h2 id="remove-title">Remove {removing.name}?</h2>{error && <p role="alert" className="error-message">{error}</p>}{impact ? <p>{impact.deleteCount} appointments will be deleted and {impact.unlinkCount} shared appointments will be unlinked.</p>
-        : <p role="status">Checking appointments…</p>}
-      <div className="dialog-actions"><button type="button" className="button button-secondary" onClick={() => setRemoving(null)}>Cancel</button>
-        <button type="button" className="button button-danger" disabled={!impact || busy} onClick={() => void remove()}>Remove member</button></div></Dialog>}
+      <h2 id="remove-title">{t.settings.family.removeTitle(removing.name)}</h2>{error && <p role="alert" className="error-message">{t.settings.family.errors[error]}</p>}{impact ? <p>{t.settings.family.impact(impact.deleteCount, impact.unlinkCount)}</p>
+        : <p role="status">{t.settings.family.checking}</p>}
+      <div className="dialog-actions"><button type="button" className="button button-secondary" onClick={() => setRemoving(null)}>{t.common.cancel}</button>
+        <button type="button" className="button button-danger" disabled={!impact || busy} onClick={() => void remove()}>{t.settings.family.removeMember}</button></div></Dialog>}
   </section>
 }

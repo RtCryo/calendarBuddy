@@ -104,5 +104,6 @@ export function VoiceAssistant() {
     }
   }, [])
 
-  return <div ref={host} />
+  // The widget's labels are English whatever language the page has.
+  return <div ref={host} lang="en" />
 }

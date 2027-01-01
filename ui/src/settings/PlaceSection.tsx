@@ -5,33 +5,35 @@ import { IconButton } from '../components/IconButton'
 import { ClockIcon, EditIcon, PinIcon, TrashIcon } from '../components/Icons'
 import { PlaceDialog } from '../weather/PlaceDialog'
 import { SectionError } from './SectionError'
+import { useTexts } from '../i18n/language'
 
 export function PlaceSection() {
+  const t = useTexts()
   const { account, setAccount } = useAccount()
   const [choosing, setChoosing] = useState(false)
-  const [error, setError] = useState('')
+  const [failed, setFailed] = useState(false)
   const place = account?.weatherPlace ?? null
 
   const remove = async () => {
-    setError('')
+    setFailed(false)
     try { setAccount(await accountApi.clearWeatherPlace()) }
-    catch { setError('The place could not be removed. Try again.') }
+    catch { setFailed(true) }
   }
 
   return <section className="surface settings-section" aria-labelledby="place-heading">
-    <header><div><h2 id="place-heading" tabIndex={-1}>Place and time</h2><p>Used for the weather and all times.</p></div></header>
-    {!account ? <SectionError message="The place and time zone could not be loaded." />
+    <header><div><h2 id="place-heading" tabIndex={-1}>{t.settings.place.title}</h2><p>{t.settings.place.hint}</p></div></header>
+    {!account ? <SectionError message={t.settings.place.loadFailed} />
       : <ul className="settings-rows">
         <li><span className="row-icon"><PinIcon /></span>
-          <span className="row-text"><strong>{place ? place.name : 'No weather place'}</strong><small>Weather place</small></span>
+          <span className="row-text"><strong>{place ? place.name : t.settings.place.none}</strong><small>{t.settings.place.label}</small></span>
           {place ? <>
-            <IconButton label="Change weather place" icon={<EditIcon />} className="quiet" onClick={() => setChoosing(true)} />
-            <IconButton label="Remove weather place" icon={<TrashIcon />} className="quiet danger-text" onClick={() => void remove()} />
-          </> : <button type="button" className="button button-secondary" onClick={() => setChoosing(true)}>Choose a place</button>}</li>
+            <IconButton label={t.settings.place.change} icon={<EditIcon />} className="quiet" onClick={() => setChoosing(true)} />
+            <IconButton label={t.settings.place.remove} icon={<TrashIcon />} className="quiet danger-text" onClick={() => void remove()} />
+          </> : <button type="button" className="button button-secondary" onClick={() => setChoosing(true)}>{t.weather.choosePlace}</button>}</li>
         <li><span className="row-icon"><ClockIcon /></span>
-          <span className="row-text"><strong>{account.timeZone}</strong><small>Time zone</small></span></li>
+          <span className="row-text"><strong>{account.timeZone}</strong><small>{t.settings.place.timeZone}</small></span></li>
       </ul>}
-    {error && <p role="alert" className="error-message">{error}</p>}
+    {failed && <p role="alert" className="error-message">{t.settings.place.removeFailed}</p>}
     {choosing && <PlaceDialog onClose={() => setChoosing(false)} />}
   </section>
 }

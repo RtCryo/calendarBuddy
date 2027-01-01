@@ -1,4 +1,5 @@
 import type { Appointment, AppointmentInput } from '../api/calendar'
+import type { DateParts, Texts } from '../i18n/en'
 
 /** Fallback until the account settings are loaded; the API stores the zone per account. */
 export const DEFAULT_ZONE = 'Europe/Berlin'
@@ -21,16 +22,15 @@ export const add = (text: string, days: number) => { const date = parse(text); d
 export const monday = (text: string) => add(text, -((parse(text).getUTCDay() + 6) % 7))
 export const weekdayOf = (text: string) => weekdayNames[(parse(text).getUTCDay() + 6) % 7]
 export const today = () => new Date().toLocaleDateString('sv-SE', { timeZone: accountZone, year: 'numeric', month: '2-digit', day: '2-digit' })
-export const display = (text: string, options: Intl.DateTimeFormatOptions) =>
-  new Intl.DateTimeFormat('en-GB', { timeZone: 'UTC', ...options }).format(parse(text))
-
-const weekdayLong = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday']
-const monthLong = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December']
-/** English long date such as "Tuesday, 3 November 2026", independent of the browser locale. */
-export const fullDate = (text: string) => {
+/** What the catalogs put a date together from, so that no name depends on the browser. */
+export const dateParts = (text: string): DateParts => {
   const date = parse(text)
-  return `${weekdayLong[date.getUTCDay()]}, ${date.getUTCDate()} ${monthLong[date.getUTCMonth()]} ${date.getUTCFullYear()}`
+  return { weekday: (date.getUTCDay() + 6) % 7, day: date.getUTCDate(), month: date.getUTCMonth(), year: date.getUTCFullYear() }
 }
+/** A long date such as "Tuesday, 3 November 2026". */
+export const fullDate = (text: string, t: Texts) => t.dates.full(dateParts(text))
+export const weekdayShort = (text: string, t: Texts) => t.dates.weekdaysShort[dateParts(text).weekday]
+export const monthShort = (text: string, t: Texts) => t.dates.monthsShort[dateParts(text).month]
 
 function offsetAt(ms: number) {
   const parts = Object.fromEntries(zoneParts.formatToParts(new Date(ms)).map(part => [part.type, part.value]))
@@ -55,21 +55,21 @@ export function toInstant(local: string) {
 
 export const isInstant = (value: string | null) => !!value && (value.endsWith('Z') || /[+-]\d\d:\d\d$/.test(value))
 
-export function timeLabel(event: Appointment) {
-  return event.allDay ? 'All day' : toLocal(event.startAt).slice(11)
+export function timeLabel(event: Appointment, t: Texts) {
+  return event.allDay ? t.common.allDay : toLocal(event.startAt).slice(11)
 }
 
-export function dateRangeLabel(event: Appointment) {
+export function dateRangeLabel(event: Appointment, t: Texts) {
   if (event.allDay) {
-    const from = fullDate(event.startDate!)
-    return event.endDate === event.startDate ? `${from}, all day`
-      : `${from} to ${fullDate(event.endDate!)}, all day`
+    const from = fullDate(event.startDate!, t)
+    return event.endDate === event.startDate ? t.dates.allDayOn(from)
+      : t.dates.allDayFromTo(from, fullDate(event.endDate!, t))
   }
   const start = toLocal(event.startAt)
   const end = toLocal(event.endAt)
-  const day = display(start.slice(0, 10), { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })
+  const day = fullDate(start.slice(0, 10), t)
   return start.slice(0, 10) === end.slice(0, 10) ? `${day}, ${start.slice(11)}–${end.slice(11)}`
-    : `${day} ${start.slice(11)} to ${display(end.slice(0, 10), { weekday: 'long', day: 'numeric', month: 'long' })} ${end.slice(11)}`
+    : t.dates.timesFromTo(day, start.slice(11), t.dates.withoutYear(dateParts(end.slice(0, 10))), end.slice(11))
 }
 
 export const emptyInput = (date: string, hour = 9): AppointmentInput => ({
@@ -118,17 +118,17 @@ export const initials = (name: string) => name.trim().split(/\s+/).map(part => p
 export const diffDays = (from: string, to: string) => Math.round((parse(to).getTime() - parse(from).getTime()) / 86400000)
 
 /** "Wed, 14 October" */
-export const shortDate = (text: string) => `${fullDate(text).slice(0, 3)}, ${display(text, { day: 'numeric', month: 'long' })}`
+export const shortDate = (text: string, t: Texts) => t.dates.short(dateParts(text))
 
 /** "14 October" */
-export const dayMonth = (text: string) => display(text, { day: 'numeric', month: 'long' })
+export const dayMonth = (text: string, t: Texts) => t.dates.dayMonth(dateParts(text))
 
-export function relativeDay(day: string, today: string) {
+export function relativeDay(day: string, today: string, t: Texts) {
   const distance = diffDays(today, day)
-  if (distance === 0) return 'Today'
-  if (distance === 1) return 'Tomorrow'
-  if (distance === -1) return 'Yesterday'
-  return distance > 0 ? `In ${distance} days` : `${-distance} days ago`
+  if (distance === 0) return t.common.today
+  if (distance === 1) return t.dates.tomorrow
+  if (distance === -1) return t.dates.yesterday
+  return distance > 0 ? t.dates.inDays(distance) : t.dates.daysAgo(-distance)
 }
 
 export const addMonths = (text: string, months: number) => {
