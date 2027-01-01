@@ -19,7 +19,7 @@ export function PlaceSection() {
   }
 
   return <section className="surface settings-section" aria-labelledby="place-heading">
-    <header><div><h2 id="place-heading">Place and time</h2><p>Used for the weather and all times.</p></div></header>
+    <header><div><h2 id="place-heading" tabIndex={-1}>Place and time</h2><p>Used for the weather and all times.</p></div></header>
     {!account ? <SectionError message="The place and time zone could not be loaded." />
       : <ul className="settings-rows">
         <li><span className="row-icon"><PinIcon /></span>

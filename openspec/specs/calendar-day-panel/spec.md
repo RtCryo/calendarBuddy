@@ -105,7 +105,7 @@ The header of the selected day SHALL show the previous and next day as one contr
 - **THEN** both texts are fully readable
 
 ### Requirement: The day gives way to the time and weather after a pause
-On viewports wider than 1200 px, when the panel shows the day's list or an appointment's details, and the user does not click, touch, type, or scroll on the page for the time the family chose, the day SHALL close as if the user had closed it, without adding a step to the browser history. Moving the mouse alone SHALL NOT count as use. Details SHALL close together with the day. Nothing SHALL close while the editor, a follow-up step such as a delete confirmation, or any other dialog is open, and never when the family turned this off. Smaller viewports SHALL follow the idle screen of `weather-clock` instead, which uses the same pause. Focus that was inside the panel SHALL move to the time.
+On viewports wider than 1200 px, when the panel shows the day's list or an appointment's details, and the user does not click, touch, type, or scroll on the page for the time the family chose, the day SHALL close as if the user had closed it, without adding a step to the browser history. Moving the mouse alone SHALL NOT count as use. A conversation with the voice assistant SHALL count as use from its beginning to its end; the pause SHALL start when it has ended. Details SHALL close together with the day. Nothing SHALL close while the editor, a follow-up step such as a delete confirmation, or any other dialog is open, and never when the family turned this off. Smaller viewports SHALL follow the idle screen of `weather-clock` instead, which uses the same pause. Focus that was inside the panel SHALL move to the time.
 
 #### Scenario: Leave the day open
 - **WHEN** the chosen time is 60 seconds and a user opens a day on a wide viewport and does nothing for 60 seconds
@@ -130,6 +130,10 @@ On viewports wider than 1200 px, when the panel shows the day's list or an appoi
 #### Scenario: Turned off
 - **WHEN** the family chose never
 - **THEN** the day stays open until the user closes it
+
+#### Scenario: Talk about the day
+- **WHEN** a user talks with the voice assistant for longer than the pause without touching the page
+- **THEN** the day stays open, and it closes after the pause that follows the conversation
 
 ### Requirement: The day's sheet closes easily and keeps input
 At 1200 px or less, activating a day SHALL open a modal sheet at the right edge over the full height of the window. It SHALL be at most 440 px wide, SHALL leave a strip of the calendar visible at its left at every width, and SHALL scroll inside. With reduced motion it SHALL appear without sliding. Details, editor, and their follow-up steps SHALL replace the day in the same sheet and SHALL offer a way back to it; opened without a day, as in the agenda or with "New appointment", they SHALL use the same sheet, and closing them SHALL show the calendar.

@@ -1,9 +1,9 @@
 import { expect, it } from 'vitest'
 import type { Appointment, AppointmentInput } from '../api/calendar'
-import { fullDate, initials, relativeDay, setAccountZone, spanOf, stepMonth, toInstant, toLocal } from './dates'
+import { fullDate, initials, relativeDay, setAccountZone, spanOf, toInstant, toLocal } from './dates'
 import { applyToSeries } from './series'
 import { validate } from './validation'
-import { layoutCompactWeek, layoutDay, layoutWeek, monthWeeks } from './layout'
+import { layoutDay, layoutWeek, monthWeeks } from './layout'
 
 const input = (extra: Partial<AppointmentInput> = {}): AppointmentInput => ({ title: 'Swimming', location: null, notes: null, allDay: false,
   startAt: '2026-11-03T16:00', endAt: '2026-11-03T17:00', startDate: null, endDate: null, participantIds: [1], recurrence: null, version: 1, ...extra })
@@ -100,23 +100,16 @@ const at = (id: number, day: string, time = '10:00', endDay = day, endTime = '11
 const placed = (layout: { items: { event: Appointment; from: number; to: number; row: number }[] }) =>
   layout.items.map(item => [item.event.appointmentId, item.from, item.to, item.row])
 
-it('centers the week of the shown day between two weeks, also at the turn of a year and at time changes', () => {
-  const span = (shown: string) => { const weeks = monthWeeks(shown); return [weeks.length, weeks[0][0], weeks[2][0], weeks[4][6]] }
-  expect(span('2026-10-14')).toEqual([5, '2026-09-28', '2026-10-12', '2026-11-01'])
-  expect(span('2027-01-01')).toEqual([5, '2026-12-14', '2026-12-28', '2027-01-17'])
-  expect(span('2026-12-31')).toEqual([5, '2026-12-14', '2026-12-28', '2027-01-17'])
+it('shows the whole weeks that a month touches, and no others', () => {
+  const span = (shown: string) => { const weeks = monthWeeks(shown); return [weeks.length, weeks[0][0], weeks.at(-1)![6]] }
+  expect(span('2026-10-14')).toEqual([5, '2026-09-28', '2026-11-01'])
+  expect(span('2027-01-31')).toEqual([5, '2026-12-28', '2027-01-31'])
+  expect(span('2027-02-10')).toEqual([4, '2027-02-01', '2027-02-28'])
+  expect(span('2027-05-01')).toEqual([6, '2027-04-26', '2027-06-06'])
   for (const shown of ['2026-03-29', '2026-10-25']) {
     const days = monthWeeks(shown).flat()
-    expect(new Set(days).size).toBe(35)
-    expect(monthWeeks(shown)[2][6]).toBe(shown)
+    expect(new Set(days).size).toBe(days.length)
   }
-})
-
-it('names a month view after the Thursday of its week and moves by whole headings', () => {
-  expect(stepMonth('2026-10-01', 1)).toBe('2026-11-08')
-  expect(stepMonth('2026-11-01', 1)).toBe('2026-11-08')
-  expect(stepMonth('2026-11-03', -1)).toBe('2026-10-03')
-  expect(stepMonth('2026-01-31', 1)).toBe('2026-02-28')
 })
 
 it('lays bars across the days of a week first and cuts them at its edges', () => {
@@ -151,12 +144,3 @@ it('treats a timed appointment past midnight as a bar over both days', () => {
   expect(layout.items[0]).toMatchObject({ bar: true })
 })
 
-it('shows a bar in a compact week only when none of its days has another appointment', () => {
-  const week = monthWeeks('2026-10-14')[0]
-  const bar = allDay(1, '2026-09-29', '2026-10-01')
-  const alone = layoutCompactWeek(week, [bar])
-  expect(placed(alone)).toEqual([[1, 1, 3, 0]])
-  const busy = layoutCompactWeek(week, [bar, at(2, '2026-09-30')])
-  expect(placed(busy)).toEqual([[1, 1, 1, 0], [1, 3, 3, 0]])
-  expect(busy.summaries[2]).toHaveLength(2)
-})

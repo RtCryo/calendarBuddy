@@ -1,7 +1,7 @@
 import { useEffect, useRef } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
 import { currentToken, renew } from '../auth/session'
-import { announceDataChanged } from './changes'
+import { announceConversation, announceDataChanged } from './changes'
 
 /** voiceBuddy's widget, served on this origin through the `/voice/` proxy. */
 const SCRIPT = '/voice/widget.js'
@@ -16,6 +16,8 @@ type VoiceElement = HTMLElement & {
     pageActions: { name: string; description: string; parameters: object; run: (args: Record<string, unknown>) => void }[]
     onChanged: (products: string[]) => void
     onUnauthorized: () => void
+    /** An older voiceBuddy does not call it. */
+    onConversation: (active: boolean) => void
   }) => void
 }
 
@@ -91,12 +93,14 @@ export function VoiceAssistant() {
         onChanged: products => { if (products.includes('calendarbuddy')) announceDataChanged() },
         // Signing in again follows only when authBuddy refuses the renewal.
         onUnauthorized: () => void renew(),
+        onConversation: announceConversation,
       })
       host.current.append(element)
     })
     return () => {
       live = false
       element?.remove()
+      announceConversation(false)
     }
   }, [])
 

@@ -217,6 +217,8 @@ A page below a navigation entry keeps its parent marked.
 
 **Menu instead of sidebar and strip (option).** At 1200 px or less a product may show neither sidebar nor strip and open the sidebar over the page from a menu button. The button is a quiet icon button "Open menu" at the left of the page heading or of a bar that holds the page's controls; where a state has no heading, the shell shows it above the content. The menu is the expanded sidebar, 248 px wide, without the collapse control and with a quiet "Close menu" button, over the backdrop of the dialogs. It is closed at every page load; Back, Escape, a press outside, Close, and following a link close it, and after following a link Back leads to the page before. A stored collapsed state is neither used nor changed. Products that do not use the option keep sidebar and strip. calendarBuddy uses it and therefore no longer shows the strip.
 
+**Messages (option).** What the user could still set up does not stand on the pages. Below the links, a row "Messages" with a bell shows their number on a badge: 20 px high, 11 px bold white text on the primary color; without messages there is no badge. The collapsed sidebar and the menu button carry the badge at the icon's upper right, outside its lines, with a 2 px white edge. The row shows the list in place of the navigation, with a quiet back button beside the title "Messages" (16 px). A message has a title, one sentence on what it is good for, a link to the place in the settings, and a quiet dismiss button; "No messages" otherwise. A message goes with its reason. Errors and results of an action are never messages. calendarBuddy uses this option.
+
 **Unknown address.** Inside the shell, a surface with the title "Page not found", one sentence, and a primary link to the start page.
 
 ## Page heading
@@ -390,7 +392,7 @@ All appointments have the 1.5 px border, transparent over a fill, so nothing mov
 
 With graphite, the values of fills and outlines are higher. The darker part differs from the fill by only 1.15:1 (graphite) to 1.48:1 (coral), so the row also says when the appointment ends.
 
-A color stands beside the member's name or initials, and that of general appointments beside the word "General", with these exceptions: appointments in the month and week grids and the dots of compact weeks and the narrow month. For these, the rows of the day panel name the members or say "General", and where the panel is omitted, the accessible names do.
+A color stands beside the member's name or initials, and that of general appointments beside the word "General", with these exceptions: appointments in the month and week grids and the dots of the narrow month. For these, the rows of the day panel name the members or say "General", and where the panel is omitted, the accessible names do.
 
 ## Day backgrounds
 
@@ -411,7 +413,7 @@ Past days, today, and coming days have different backgrounds, chosen in the sett
 | Violet | `#ebe6f2` | 8.54:1 | 4.70:1 | 4.92:1 |
 | Slate | `#e5e7eb` | 8.45:1 | 4.65:1 | 4.87:1 |
 
-The state never depends on color alone: today has its number in a filled circle and the word "Today" (in the narrow month a filled tile and "today" in the accessible name), past days use a lighter weight, muted text, outlined instead of filled appointments, and outlined dots, and appointments that ended earlier today look like past ones. Coming days have a bold number, filled appointments, and solid dots. Days outside the heading's month are not dimmed, because dimming means "past"; they name their month where it changes.
+The state never depends on color alone: today has its number in a filled circle and the word "Today" (in the narrow month a filled tile and "today" in the accessible name), past days use a lighter weight, muted text, outlined instead of filled appointments, and outlined dots, and appointments that ended earlier today look like past ones. Coming days have a bold number, filled appointments, and solid dots. Days outside the shown month lie on the page color with a light number, and their appointments are paler; the first of them in its week names its month.
 
 ## Calendar patterns
 
@@ -419,9 +421,9 @@ All grids expose roles and labels, scroll inside their own region, and never cau
 
 | Pattern | Anatomy | States and behavior |
 |---|---|---|
-| Calendar header (above 1200 px) | One row: period heading, the stepping control (previous, Today, next), view switch (icons), "+" (the only way to start a new appointment); below it the member filter | The view switch is a group with `aria-pressed`. While another period loads, the previous calendar stays with a loading status; an empty period shows the grid with a short notice; an error shows an alert with Retry |
-| Month grid | `role="grid"`, weekdays Monday first, five weeks with the centered one in the middle; rows are compact (64 px) for past weeks, tallest for the centered week | Selecting a day never opens the editor. Arrow keys move between days; Page Up, Page Down, and (above 1200 px, while the page does not scroll) the wheel move by one week and keep the selection. `aria-current="date"` marks today, `aria-selected` the selected day |
-| Entry and multi-day bar | Entry: start time and title on one line. Bar: title, across its days, one per week. Both have the [colors of their members](#appointment-colors) and no initials | As many rows as fit, three at least; then "+N more", which selects the day. In a past week, a day with several appointments shows a dot per member, one for general appointments, and the number of appointments instead; many dots wrap into a second line, and a bar appears only if none of its days there has another appointment. Entries and bars are for reading only: a click on one selects the day under it, and the day panel opens the appointment |
+| Calendar header (above 1200 px) | One row: period heading, the stepping control (previous, Today, next), view switch (icons), "+" (the only way to start a new appointment); below it the member filter | The view switch is a group with `aria-pressed`. While another period loads, the previous calendar stays with a loading status; an empty period shows the empty grid, which only assistive technology is told; an error shows an alert with Retry |
+| Month grid | `role="grid"`, weekdays Monday first, the four to six whole weeks of the month, all of the same height | Selecting a day never opens the editor. Arrow keys move between days; Page Up, Page Down, and (above 1200 px, while the page does not scroll) the wheel move by one month and keep the selection. `aria-current="date"` marks today, `aria-selected` the selected day |
+| Entry and multi-day bar | Entry: start time and title on one line. Bar: title, across its days, one per week. Both have the [colors of their members](#appointment-colors) and no initials | As many rows as fit; then "+N more", which selects the day. Rows are 24 px high, or 20 px where fewer than two would fit otherwise. Entries and bars are for reading only: a click on one selects the day under it, and the day panel opens the appointment |
 | Week | Day header buttons, all-day row, "Hourly schedule" region (62 px hours) starting at 07:00. One aligned grid: all three reserve the same space for a scrollbar (`scrollbar-gutter: stable`), so their column edges match with classic and overlay scrollbars; column lines run through all three; lines are `--grid-line`, the strong text color at 11 %, visible on every day background; "All day" is aligned and colored like the hour labels | Focus outlines lie inside, so they are not cut. Appointments have the [colors of their members](#appointment-colors). Overlapping appointments share the column side by side; an empty slot only selects the day; the current time is a line on today with a white edge, so it also shows on a fill; the wide all-day row shows titles only |
 | Agenda | 30 days in one list, the date in a column beside its appointments (above them at 680 px or less), one line per appointment, days without appointments omitted; an appointment over several days appears on each with its last day | Selecting a date selects the day; the current time is marked between today's appointments |
 | Event row | Start and end time or "All day", title, and a second line with the members' names, or "Whole family" when all of a family with more than two take part, or "General" without participants, then location, last day, and waiting time ("Ben · Main Street 4, starts in 50 minutes"); used in the day panel and agenda | It has the [colors of its members](#appointment-colors) and is outlined once it has ended; the next one today says how long until it starts. Accessible name: date, time, title, participants or "general", "repeats" |
@@ -429,7 +431,7 @@ All grids expose roles and labels, scroll inside their own region, and never cau
 | Appointment flow | Details, editor, scope choice, reset warning, delete confirmation, and conflict replace each other, in the panel above 1200 px (with Back) and in the dialog otherwise (with Close) | Focus moves into each step and back to the appointment or the day heading. The editor shows title, date, times, members, and all-day; while no member is chosen, it says that the appointment will be general, and the details say "General" in place of the members; end date, repeat, location, and notes are added on demand. Moving the start keeps the length. In the panel, unsaved input is only replaced after "Discard changes"; changing period, view, or filter keeps the editor |
 | Time and weather | What the panel shows until a day is selected, and again after the chosen pause without a click, touch, key, or scroll on the page (also from an appointment's details; never while the editor, a follow-up step, or another dialog is open). It replaces the day: a card with time and date at the left, current temperature and condition at the right, and below a line the place and today's lowest and highest temperature; then two bordered groups, the coming hours and the next three days (weekday, icon, lowest, bar on a scale common to the three days, highest); credit link | Updates every minute. Without a place, while loading, and without weather the card shows time and date alone, followed by "Choose a place" or status text. A missing value is left out. Bars are hidden from assistive technology; conditions have text or an accessible name as well as an icon; degrees Celsius |
 | Member filter (above 1200 px) | Group of buttons: a round "Whole family" icon button, then marker and name per member | Exactly one is pressed |
-| Member marker | Initials on the member color beside the name, in the filter, details, editor, and settings; dots of 6 px in the narrow month, the narrow week's row of days, and compact weeks, where a last dot stands for all general appointments of the day | Appointments have no markers. Dots are decorative: the day's accessible name or its list in the day panel names the members and says "general". Dots of past days are outlined |
+| Member marker | Initials on the member color beside the name, in the filter, details, editor, and settings; dots of 6 px in the narrow month, and the narrow week's row of days, where a last dot stands for all general appointments of the day | Appointments have no markers. Dots are decorative: the day's accessible name or its list in the day panel names the members and says "general". Dots of past days are outlined |
 | Color picker | Radio group "Color" with swatch and visible name; for day colors with a preview of the states; for general appointments with graphite first | Arrow keys move the selection; the selected one has a check mark. A background used by another state is dashed, disabled, and names that state. A member color stays available for general appointments and names the members who use it |
 | Settings page | Sections Family, Day panel (a select for the pause after which an unused day closes), Place and time (place with choose, change, remove; time zone for information), Day colors (rows with a sample, edit, reset all); two columns, one at 900 px or less | Each section loads and fails on its own; member rows have color marker, name, upcoming count, edit, and remove with its impact; a last row "General" has the color of general appointments and only the edit action, also without members |
 | Place search | Dialog with a "Town or city" field, search button, and results with region and country | Searches only on submit; "No place was found" keeps the input |
@@ -440,18 +442,18 @@ At 1200 px or less the calendar page has no page padding: one line at the top, t
 
 **Line.** 56 px, white with a border below: the period as `h1` (22 px) at the left, and at the right one button with the weather icon, temperature, and time. Without a place or weather it shows the time alone. It opens the idle screen.
 
-**Bar.** Sticky at the lower end, 72 px, white with a 1 px `--color-border` line above; controls 48 px high without borders, radius 9 px, text 16/20 px of weight 600 in the strong text color, icons 24 px. Pressed: soft surface. No control has a caption below an icon.
+**Bar.** Sticky at the lower end, 84 px, white with a 1 px `--color-border` line above. All controls are round icon buttons of 52 px with 26 px icons, without captions or frames, each with an accessible name and a tooltip. Pressed, the selected view, and "New appointment": soft surface with the dark primary color. At 820 px or less the bar has two rows and 140 px.
 
-| Control | Form | Above 820 px | 600 to 820 px | Below 600 px (two rows, 128 px) |
-|---|---|---|---|---|
-| Menu | icon | 48 | 48 | second row |
-| Family | initials of the members in their colors, overlapping by 8 px with a 2 px white ring; "+N" for those that do not fit; a chosen member's name above 820 px | 140 | 80 | second row |
-| Period | arrow, "Today", arrow on a `--color-neutral-bg` track | 48, 80, 48 | 44, 72, 44 | 44, 56, 44, first row |
-| View | words on the same track; selected: white with a 1.5 px primary border and dark primary text | 76, 68, 84 | one button naming the view, 96 | first row |
-| New | plus and "New" on the soft surface, dark primary text | 96 | 96 | second row |
-| Voice | voiceBuddy's button, the one filled control | 56 | 56 | second row |
+| Group | Controls | Place in one row | Place in two rows |
+|---|---|---|---|
+| Menu | menu button with the number of messages | left | second row |
+| Family | initials of the members in their colors with a 2 px white ring; "+N" for those that do not fit; the chosen member; without members an icon | left | second row |
+| Period | previous, a calendar sheet with today's number, next | left of the middle | first row, left |
+| Voice | voiceBuddy's button, 76 px, reaching over the upper edge; the one filled control | middle | second row, middle |
+| View | month, week, agenda | right of the middle | first row, right |
+| New | plus | right | second row, right |
 
-Every control has a fixed width, so another view, member, or period moves nothing. Family and the short view switch open a surface above the bar with rows of 56 px and a check mark; it closes after a choice, a press outside, or Escape, and is no history step.
+The room between groups is clearly larger than within them. Every control has a fixed width, so another view, member, or period moves nothing. Family opens a surface above the bar with rows of 56 px and a check mark; it closes after a choice, a press outside, or Escape, and is no history step. A horizontal swipe over the calendar does the same as previous and next, and the new period slides in, at once with reduced motion.
 
 | Pair | Contrast |
 |---|---|
@@ -459,7 +461,7 @@ Every control has a fixed width, so another view, member, or period moves nothin
 | Dark primary on white, on the soft surface | 9.83:1, 8.49:1 |
 | White on the dark primary of the idle screen | 9.83:1 |
 
-**Month.** The weeks share the height between line and bar. Their least heights are 64, 64, 88, 88, and 88 px above 680 px (the centered week tallest), five of 88 px up to 680 px, and five of 48 px below 600 px. Weeks show at least two rows; days narrower than 110 px show titles without times; below 600 px they show dots. In lower windows the page scrolls behind the bar.
+**Month.** The weeks of the month share the height between line and bar equally, with at least 48 px each. Days narrower than 110 px show titles without times; below 600 px they show dots. In lower windows the page scrolls behind the bar.
 
 **Sheet.** A press on a day slides a modal sheet in from the right over the full height, `min(440px, 100% - 48px)` wide, with a radius of 18 px at the left, within 240 ms (at once with reduced motion). The day, details, editor, and follow-up steps replace each other in it. Its close button does not fade. A press outside, Close, and Escape close it while it shows the day or details; while editing a press outside does nothing. Back undoes one step and asks before input is lost. While it is read, it lies below the voice button.
 
@@ -467,7 +469,7 @@ Every control has a fixed width, so another view, member, or period moves nothin
 
 ## Stability of the calendar
 
-Changing the period, view, or day must not shift controls or the calendar. The loading and empty-period texts lie in the gap above the calendar and take no height. The heading takes the free space of its row above 1200 px and a line of its own below, so the controls keep their place whatever its length; at 680 px or less it names months in short and stays on one line. The page always reserves the space of its scrollbar. A forecast that is already loaded is shown at once.
+Changing the period, view, or day must not shift controls or the calendar. The loading text lies in the gap above the calendar and takes no height. The heading takes the free space of its row above 1200 px and a line of its own below, so the controls keep their place whatever its length; at 680 px or less it names months in short and stays on one line. The page always reserves the space of its scrollbar. A forecast that is already loaded is shown at once.
 
 ## Responsive rules of the calendar
 

@@ -2,7 +2,7 @@ import { act, cleanup, render, screen, waitFor, within } from '@testing-library/
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { accountApi, calendarApi, familyApi, type Account } from '../api/calendar'
-import { AccountProvider } from '../account/AccountProvider'
+import { AccountProvider, AccountReady } from '../account/AccountProvider'
 import { announceDataChanged } from '../voice/changes'
 import { SettingsPage } from './SettingsPage'
 
@@ -17,7 +17,7 @@ afterEach(() => { cleanup(); vi.restoreAllMocks() })
 
 const open = (value: Account = account) => {
   vi.spyOn(accountApi, 'get').mockResolvedValue(value)
-  render(<AccountProvider><SettingsPage /></AccountProvider>)
+  render(<AccountProvider><AccountReady><SettingsPage /></AccountReady></AccountProvider>)
 }
 const button = (name: string | RegExp) => screen.getByRole('button', { name })
 const radio = (name: string | RegExp) => screen.getByRole('radio', { name })
@@ -46,7 +46,7 @@ it('changes and removes the weather place', async () => {
 
 it('keeps the other sections when the account cannot be loaded, and retries', async () => {
   const get = vi.spyOn(accountApi, 'get').mockRejectedValueOnce(new Error('offline')).mockRejectedValueOnce(new Error('offline')).mockResolvedValue(account)
-  render(<AccountProvider><SettingsPage /></AccountProvider>)
+  render(<AccountProvider><AccountReady><SettingsPage /></AccountReady></AccountProvider>)
   expect(await screen.findByText('Anna')).toBeInTheDocument()
   expect(screen.getAllByRole('alert')).toHaveLength(4)
   await userEvent.click(screen.getAllByRole('button', { name: 'Retry' })[0])

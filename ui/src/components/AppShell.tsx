@@ -1,13 +1,16 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
-import { AccountProvider } from '../account/AccountProvider'
+import { AccountProvider, AccountReady } from '../account/AccountProvider'
 import { useSession } from '../auth/useSession'
 import { SignOutButton } from '../auth/SignOutButton'
 import { useMediaQuery, WIDE } from '../calendar/useMediaQuery'
+import { FamilyReportContext } from '../messages/context'
+import { MessageList } from '../messages/MessageList'
+import { useMessages, type Message } from '../messages/useMessages'
 import { VoiceAssistant } from '../voice/VoiceAssistant'
 import { Dialog } from './Dialog'
 import { IconButton } from './IconButton'
-import { CalendarIcon, CloseIcon, HomeIcon, SettingsIcon, SidebarIcon } from './Icons'
+import { BellIcon, CalendarIcon, CloseIcon, HomeIcon, SettingsIcon, SidebarIcon } from './Icons'
 import { layerOf } from './layers'
 import { MenuButton } from './MenuButton'
 import { MenuContext } from './menuContext'
@@ -28,23 +31,37 @@ const destinations = [
   { to: '/settings', label: 'Settings', Icon: SettingsIcon },
 ]
 
-/** Brand, navigation, email, and sign-out: the fixed sidebar, or the content of the menu. */
-function SidebarContent({ onFollow, control }: {
+type Messages = { list: Message[]; dismiss: (id: string) => void; open: boolean; onOpen: (open: boolean) => void }
+
+/** Brand, navigation or messages, email, and sign-out: the fixed sidebar, or the content of the menu. */
+function SidebarContent({ onFollow, control, messages }: {
+  messages: Messages
   /** Set in the menu: called for every followed link. */
   onFollow?: (event: React.MouseEvent, to: string) => void
   control?: React.ReactNode
 }) {
   const { email } = useSession()
-  const follow = (to: string) => ({ replace: !!onFollow, onClick: onFollow && ((event: React.MouseEvent) => onFollow(event, to)) })
+  /** Coming back from the messages, the focus returns to their row. */
+  const [returned, setReturned] = useState(false)
+  const show = (open: boolean) => { setReturned(!open); messages.onOpen(open) }
+  const count = messages.list.length
+  const follow = (to: string) => ({ replace: !!onFollow, onClick: (event: React.MouseEvent) => {
+    setReturned(false)
+    messages.onOpen(false)
+    onFollow?.(event, to)
+  } })
   return <>
     <NavLink to="/calendar" className="brand" aria-label="calendarBuddy home" {...follow('/calendar')}>
       <span className="brand-mark" aria-hidden="true"><CalendarIcon /></span>
       <span className="brand-name">calendar<span>Buddy</span></span></NavLink>
+    {messages.open ? <MessageList messages={messages.list} onDismiss={messages.dismiss} onBack={() => show(false)} link={follow} /> : <>
     <p className="nav-caption">Workspace</p>
     <nav className="workspace-nav" aria-label="Main navigation">
       {destinations.map(({ to, label, Icon }) => <NavLink key={to} to={to} title={label} {...follow(to)}
         className={({ isActive }) => `nav-link${isActive ? ' active' : ''}`}><Icon /><span>{label}</span></NavLink>)}
-    </nav>
+      <button type="button" className="nav-link" title="Messages" autoFocus={returned} onClick={() => show(true)}>
+        <BellIcon /><span>Messages</span>{' '}{count > 0 && <b className="count-badge">{count}</b>}</button>
+    </nav></>}
     <div className="sidebar-foot">
       {email && <span className="profile-email" title={email}>{email}</span>}
       <SignOutButton />
@@ -54,19 +71,40 @@ function SidebarContent({ onFollow, control }: {
 }
 
 export function AppShell() {
+  return <AccountProvider><Shell /></AccountProvider>
+}
+
+function Shell() {
   useRefreshWhileVisible()
   const small = !useMediaQuery(WIDE)
   const location = useLocation()
   const navigate = useNavigate()
   const [collapsed, setCollapsed] = useState(readCollapsed)
-  const toggle = () => { storeCollapsed(!collapsed); setCollapsed(!collapsed) }
+  const { messages: list, dismiss, reportFamily } = useMessages()
+  const [reading, setReading] = useState(false)
+  const messages = { list, dismiss, open: reading, onOpen: setReading }
+  // The messages need the whole width; a collapsed sidebar is collapsed again after them.
+  const narrow = collapsed && !small && !reading
+  const toggle = () => { setReading(false); storeCollapsed(!narrow); setCollapsed(!narrow) }
 
   // Closed after loading: the marker of the entry alone does not open the menu again.
   const [wanted, setWanted] = useState(false)
   const marked = layerOf(location.state)?.layer === 'menu'
   const menu = small && wanted && marked
 
+  // A message leads to its section of the settings. Later than the closing menu, which moves the focus too.
+  useEffect(() => {
+    if (!location.hash) return
+    const timer = setTimeout(() => {
+      const target = document.getElementById(location.hash.slice(1))
+      target?.scrollIntoView?.({ block: 'center' })
+      target?.focus({ preventScroll: true })
+    }, 0)
+    return () => clearTimeout(timer)
+  }, [location.hash, location.key])
+
   const openMenu = () => {
+    setReading(false)
     setWanted(true)
     void navigate({ pathname: location.pathname, search: location.search }, { state: { layer: 'menu', depth: 1 } })
   }
@@ -80,14 +118,14 @@ export function AppShell() {
     else setWanted(false)
   }
 
-  return <div className={`app-shell${collapsed && !small ? ' collapsed' : ''}`}>
+  return <div className={`app-shell${narrow ? ' collapsed' : ''}`}>
     {!small && <aside className="sidebar">
-      <SidebarContent control={<IconButton label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'} icon={<SidebarIcon />}
+      <SidebarContent messages={messages} control={<IconButton label={narrow ? 'Expand sidebar' : 'Collapse sidebar'} icon={<SidebarIcon />}
         className="quiet collapse-toggle" onClick={toggle} />} />
     </aside>}
     <div className="workspace">
-      <MenuContext.Provider value={small ? openMenu : null}>
-        <main className="main-content"><AccountProvider><Outlet /></AccountProvider></main>
+      <MenuContext.Provider value={small ? { open: openMenu, messages: list.length } : null}>
+        <main className="main-content"><FamilyReportContext.Provider value={reportFamily}><AccountReady><Outlet /></AccountReady></FamilyReportContext.Provider></main>
       </MenuContext.Provider>
       <VoiceAssistant />
     </div>
@@ -95,7 +133,7 @@ export function AppShell() {
       <h2 id="menu-title" className="sr-only">Menu</h2>
       <div className="sidebar">
         <IconButton label="Close menu" icon={<CloseIcon />} className="quiet menu-close" onClick={closeMenu} />
-        <SidebarContent onFollow={follow} />
+        <SidebarContent messages={messages} onFollow={follow} />
       </div>
     </Dialog>}
   </div>

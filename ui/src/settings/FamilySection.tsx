@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import axios from 'axios'
 import { useAccount } from '../account/context'
+import { useFamilyReport } from '../messages/context'
 import { calendarApi, colors, familyApi, GRAPHITE, type Member, type RemovalImpact } from '../api/calendar'
 import { add, initials, today } from '../calendar/dates'
 import { colorName } from '../calendar/dayColors'
@@ -14,6 +15,7 @@ import { SectionError } from './SectionError'
 
 export function FamilySection() {
   const { account } = useAccount()
+  const reportFamily = useFamilyReport()
   const generalColor = account?.generalColor ?? GRAPHITE
   const [choosing, setChoosing] = useState(false)
   const [members, setMembers] = useState<Member[]>([])
@@ -42,6 +44,7 @@ export function FamilySection() {
       if (ticket < applied.current) return
       applied.current = ticket
       setMembers(next)
+      reportFamily(next.length > 0)
       setCounts(Object.fromEntries(next.map(member => [member.id,
         events.filter(event => event.participantIds.includes(member.id)).length])))
       setFailed(false)
@@ -53,7 +56,7 @@ export function FamilySection() {
       setFailed(true)
       setLoading(false)
     }
-  }, [])
+  }, [reportFamily])
 
   useEffect(() => { void Promise.resolve().then(() => reload()) }, [reload])
   useDataChanged(() => {

@@ -6,6 +6,8 @@ import type { ViewProps } from './viewProps'
 
 export function AgendaView({ days, members, generalColor, events, today, now, selected, onSelect, onOpen }: ViewProps & { days: string[] }) {
   const groups = days.map(day => ({ day, items: eventsOn(events, day) })).filter(group => group.items.length > 0)
+  // Unlike an empty grid, an empty list looks broken. The page tells it to a screen reader.
+  if (groups.length === 0) return <p className="agenda-empty" aria-hidden="true">No appointments</p>
   return <div className="agenda-list surface" role="list" aria-label="Agenda">{groups.map(({ day, items }) =>
     <section key={day} role="listitem" className={`agenda-day ${dayState(day, today, selected)}`} aria-labelledby={`agenda-${day}`}>
       <h2 id={`agenda-${day}`}>

@@ -7,7 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { accountApi, calendarApi, familyApi, type Appointment } from '../api/calendar'
 import { resetViewport, setViewport } from '../test-utils'
 import { announceDataChanged } from '../voice/changes'
-import { AccountProvider } from '../account/AccountProvider'
+import { AccountProvider, AccountReady } from '../account/AccountProvider'
 import { AccountContext } from '../account/context'
 import { CalendarPage } from './CalendarPage'
 
@@ -56,7 +56,7 @@ const cell = (date: string) => dayButton(date).closest('[role=gridcell]')!
 const range = (events: Appointment[] = []) => vi.spyOn(calendarApi, 'range').mockResolvedValue(events)
 const button = (name: string | RegExp, scope = screen as Pick<typeof screen, 'getByRole'>) => scope.getByRole('button', { name })
 
-it('opens on five weeks with the current one in the middle and today selected', async () => {
+it('opens on the weeks of the current month with today selected, and marks days of other months', async () => {
   clock()
   const load = range()
   renderAt('/calendar')
@@ -66,7 +66,6 @@ it('opens on five weeks with the current one in the middle and today selected', 
   expect(button('Month')).toHaveAttribute('aria-pressed', 'true')
   const rows = within(screen.getByRole('grid')).getAllByRole('row').slice(1)
   expect(rows).toHaveLength(5)
-  expect(rows.map(row => row.classList.contains('compact'))).toEqual([true, true, false, false, false])
   expect(within(rows[2]).getByRole('button', { name: /^Wednesday, 14 October 2026 \(today\), no appointments/ })).toBeInTheDocument()
   expect(cell('2026-10-14')).toHaveAttribute('aria-current', 'date')
   expect(cell('2026-10-14')).toHaveClass('day-today', 'selected')
@@ -75,15 +74,17 @@ it('opens on five weeks with the current one in the middle and today selected', 
   expect(cell('2026-10-15')).toHaveClass('day-coming')
   expect(cell('2026-09-28')).toHaveTextContent('28Sep')
   expect(cell('2026-11-01')).toHaveTextContent('1Nov')
+  expect([...document.querySelectorAll('.other-month [data-day]')].map(node => node.getAttribute('data-day')))
+    .toEqual(['2026-09-28', '2026-09-29', '2026-09-30', '2026-11-01'])
   expect(document.querySelectorAll('.selected')).toHaveLength(1)
 })
 
-it('keeps the week of the first of a month in the middle', async () => {
-  clock('2026-10-01T08:00:00Z')
+it('shows a month of six weeks whole', async () => {
+  clock('2027-05-01T08:00:00Z')
   const load = range()
   renderAt('/calendar')
   await grid()
-  expect(load).toHaveBeenCalledWith('2026-09-14', '2026-10-19', undefined)
+  expect(load).toHaveBeenCalledWith('2027-04-26', '2027-06-07', undefined)
 })
 
 it('selects a day without moving the grid and restores it from the URL', async () => {
@@ -91,27 +92,27 @@ it('selects a day without moving the grid and restores it from the URL', async (
   const load = range()
   const first = renderAt('/calendar')
   await grid()
-  await userEvent.click(dayButton('2026-10-30'))
-  expect(where().get('date')).toBe('2026-10-30')
+  await userEvent.click(dayButton('2026-11-01'))
+  expect(where().get('date')).toBe('2026-11-01')
   expect(where().get('at')).toBe('2026-10-14')
-  expect(cell('2026-10-30')).toHaveClass('selected')
+  expect(cell('2026-11-01')).toHaveClass('selected')
   expect(cell('2026-10-14')).not.toHaveClass('selected')
   expect(cell('2026-10-14')).toHaveTextContent('Today')
   expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
   first.unmount()
 
   load.mockClear()
-  renderAt('/calendar?date=2026-10-30&at=2026-10-14')
+  renderAt('/calendar?date=2026-11-01&at=2026-10-14')
   await grid()
   expect(load).toHaveBeenCalledWith('2026-09-28', '2026-11-02', undefined)
 })
 
-it('centers the week of a link with a date alone, and Today returns', async () => {
+it('shows the month of a link with a date alone, and Today returns', async () => {
   clock()
   const load = range()
   renderAt('/calendar?date=2027-03-10')
   await grid()
-  expect(load).toHaveBeenCalledWith('2027-02-22', '2027-03-29', undefined)
+  expect(load).toHaveBeenCalledWith('2027-03-01', '2027-04-05', undefined)
   await userEvent.click(button('Today'))
   await waitFor(() => expect(load).toHaveBeenLastCalledWith('2026-09-28', '2026-11-02', undefined))
   expect(where().get('date')).toBeNull()
@@ -142,7 +143,7 @@ it('moves by month, week, and agenda period and keeps the view and member in the
   expect(button('Whole family')).toHaveAttribute('aria-pressed', 'true')
 })
 
-it('moves focus with the arrow keys and the grid by week with Page Up, Page Down, and the wheel', async () => {
+it('moves focus with the arrow keys and the grid by month with Page Up, Page Down, and the wheel', async () => {
   clock()
   setViewport(1440)
   const load = range()
@@ -154,14 +155,16 @@ it('moves focus with the arrow keys and the grid by week with Page Up, Page Down
   expect(where().get('date')).toBeNull()
 
   await userEvent.keyboard('{PageDown}')
-  await waitFor(() => expect(load).toHaveBeenLastCalledWith('2026-10-05', '2026-11-09', undefined))
-  await waitFor(() => expect(dayButton('2026-10-29')).toHaveFocus())
-  expect(where().get('at')).toBe('2026-10-21')
+  await waitFor(() => expect(load).toHaveBeenCalledWith('2026-10-26', '2026-12-07', undefined))
+  await waitFor(() => expect(dayButton('2026-11-22')).toHaveFocus())
+  expect(where().get('at')).toBe('2026-11-22')
   expect(where().get('date')).toBeNull()
 
   fireEvent.wheel(screen.getByRole('grid'), { deltaY: -100 })
-  await waitFor(() => expect(where().get('at')).toBeNull())
-  expect(cell('2026-10-14')).toHaveClass('selected')
+  // The rest of the same push.
+  fireEvent.wheel(screen.getByRole('grid'), { deltaY: -100 })
+  await waitFor(() => expect(where().get('at')).toBe('2026-10-22'))
+  await waitFor(() => expect(cell('2026-10-14')).toHaveClass('selected'))
 })
 
 it('leaves the wheel alone while the page itself scrolls', async () => {
@@ -175,7 +178,7 @@ it('leaves the wheel alone while the page itself scrolls', async () => {
   expect(where().get('at')).toBeNull()
 })
 
-it('shows bars once, three rows with the rest behind "+N more", and dots in compact weeks', async () => {
+it('shows bars once, three rows with the rest behind "+N more", also in the past week', async () => {
   clock()
   const busy = [1, 2, 3, 4, 5].map(id => timed(id, `Task ${id}`, `2026-10-15T0${id}:00`, `2026-10-15T0${id}:30`))
   range([...busy, wholeDays(20, 'Holidays', '2026-10-19', '2026-10-21'),
@@ -188,9 +191,8 @@ it('shows bars once, three rows with the rest behind "+N more", and dots in comp
   expect(within(screen.getByRole('grid')).getAllByText('Holidays')).toHaveLength(1)
   expect(cell('2026-10-19')).toHaveTextContent('Holidays')
 
-  expect(cell('2026-10-06')).toHaveTextContent('2 events')
-  expect(cell('2026-10-06').querySelectorAll('.summary .dot')).toHaveLength(3)
-  expect(within(screen.getByRole('grid')).queryByText('Judo')).not.toBeInTheDocument()
+  expect(within(cell('2026-10-06') as HTMLElement).getByText('Judo')).toBeInTheDocument()
+  expect(within(cell('2026-10-06') as HTMLElement).getByText('Cinema')).toBeInTheDocument()
 
   await userEvent.click(button(/3 more appointments/))
   expect(within(panel()).getAllByRole('button', { name: /Task/ })).toHaveLength(5)
@@ -383,7 +385,7 @@ it('names the members in the rows of the day panel and the agenda', async () => 
     Dinner: 'Whole family · Home', Trip: 'Leo · Hamburg, until 17 October' })
 })
 
-it('steps to the next day, also into a week that was not visible', async () => {
+it('steps to the next day, also into a month that was not shown', async () => {
   clock()
   const load = range()
   renderAt('/calendar?date=2026-11-01&at=2026-10-14')
@@ -391,7 +393,7 @@ it('steps to the next day, also into a week that was not visible', async () => {
   await userEvent.click(button('Next day'))
   expect(where().get('date')).toBe('2026-11-02')
   expect(where().get('at')).toBeNull()
-  await waitFor(() => expect(load).toHaveBeenLastCalledWith('2026-10-19', '2026-11-23', undefined))
+  await waitFor(() => expect(load).toHaveBeenCalledWith('2026-10-26', '2026-12-07', undefined))
 })
 
 it('moves today to Monday at midnight and follows with the calendar', async () => {
@@ -403,7 +405,7 @@ it('moves today to Monday at midnight and follows with the calendar', async () =
   await act(() => vi.advanceTimersByTimeAsync(31000))
   await waitFor(() => expect(cell('2026-10-19')).toHaveAttribute('aria-current', 'date'))
   expect(cell('2026-10-19')).toHaveClass('selected')
-  expect(load).toHaveBeenLastCalledWith('2026-10-05', '2026-11-09', undefined)
+  expect(load).toHaveBeenLastCalledWith('2026-09-28', '2026-11-02', undefined)
 })
 
 it('keeps the previous calendar while loading and ignores a late answer', async () => {
@@ -464,20 +466,15 @@ it('shows general appointments in the family\'s color for them and says "General
   expect(entryOf('Chimney sweep', agenda)).toHaveTextContent('General')
 })
 
-it('marks days with general appointments after the members in the narrow month, narrow week, and compact weeks', async () => {
+it('marks days with general appointments after the members in the narrow month and week', async () => {
   clock()
   const events = [timed(1, 'Dentist', '2026-10-15T09:00', '2026-10-15T10:00', { participantIds: [1] }), general, { ...general, appointmentId: 54 },
     timed(55, 'Bins', '2026-10-16T07:00', '2026-10-16T08:00', { participantIds: [] }),
     timed(56, 'Bins', '2026-10-06T07:00', '2026-10-06T08:00', { participantIds: [] }), timed(57, 'Judo', '2026-10-06T15:00', '2026-10-06T16:00', { participantIds: [3] })]
   range(events)
   const dots = (scope: Element) => [...scope.querySelectorAll('.dot')].map(dot => dot.className)
-  let page = inFamilyColor('/calendar', 'sky')
-  await grid()
-  expect(dots(cell('2026-10-06').querySelector('.summary')!)).toEqual(['dot member-amber', 'dot member-sky'])
-  page.unmount()
-
   setViewport(375)
-  page = inFamilyColor('/calendar', 'sky')
+  const page = inFamilyColor('/calendar', 'sky')
   await grid()
   expect(dots(dayButton('2026-10-15'))).toEqual(['dot member-coral', 'dot member-sky'])
   expect(dayButton('2026-10-15')).toHaveAccessibleName('Thursday, 15 October 2026, 3 appointments for Anna, general')
@@ -540,7 +537,7 @@ it('shows a color of general appointments changed by voice without losing the ed
   range([general])
   const account = { email: 'family@example.com', timeZone: 'Europe/Berlin', weatherPlace: null }
   const get = vi.spyOn(accountApi, 'get').mockResolvedValue({ ...account, generalColor: 'graphite' })
-  render(<MemoryRouter initialEntries={['/calendar?date=2026-10-14&day=open']}><AccountProvider><CalendarPage /></AccountProvider></MemoryRouter>)
+  render(<MemoryRouter initialEntries={['/calendar?date=2026-10-14&day=open']}><AccountProvider><AccountReady><CalendarPage /></AccountReady></AccountProvider></MemoryRouter>)
   const month = await grid()
   expect(fillOf(entryOf('Chimney sweep', month))).toEqual(['#1e2a4a'])
   await userEvent.click(button('New appointment'))
@@ -558,12 +555,13 @@ it('shows loading, a retryable error, and an empty period without an add button'
   expect(await screen.findByRole('alert')).toHaveTextContent('could not be loaded')
   await userEvent.click(button('Retry'))
   await grid()
-  expect(screen.getByText('No appointments in this period.')).toBeInTheDocument()
+  // Told to a screen reader only.
+  expect(screen.getByText('No appointments in this period.')).toHaveClass('sr-only')
   expect(screen.queryByRole('button', { name: /add appointment/i })).not.toBeInTheDocument()
   expect(load).toHaveBeenCalledTimes(2)
 })
 
-it('lets a family without members plan general appointments and links to adding members', async () => {
+it('lets a family without members plan general appointments', async () => {
   setViewport(1024)
   clock()
   vi.mocked(familyApi.list).mockResolvedValue([])
@@ -578,9 +576,6 @@ it('lets a family without members plan general appointments and links to adding 
   await userEvent.type(within(dialog).getByRole('textbox', { name: 'Title' }), 'Bins')
   await userEvent.click(button('Save', within(dialog)))
   await waitFor(() => expect(create).toHaveBeenCalledWith(expect.objectContaining({ title: 'Bins', participantIds: [] })))
-  expect(screen.getByText(/Add family members to assign appointments/)).toBeInTheDocument()
-  await userEvent.click(screen.getByRole('link', { name: 'Go to Settings' }))
-  expect(await screen.findByRole('heading', { name: 'Settings page' })).toBeInTheDocument()
 })
 
 it('starts a new appointment on the selected day, at the next full hour today and at 09:00 otherwise', async () => {

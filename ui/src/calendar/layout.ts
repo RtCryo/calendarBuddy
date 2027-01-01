@@ -1,5 +1,5 @@
 import type { Appointment } from '../api/calendar'
-import { add, diffDays, monday, spanOf, toLocal } from './dates'
+import { add, addMonths, diffDays, monday, spanOf, toLocal } from './dates'
 
 export const HOUR_HEIGHT = 62
 /** Minutes a zero-length appointment occupies in the grid so it stays visible and clickable. */
@@ -52,9 +52,17 @@ export function layoutDay(day: string, events: Appointment[]): Placed[] {
   return result
 }
 
-/** The five weeks of the month view: two before and two after the week of the shown day. */
-export const monthWeeks = (shown: string) => Array.from({ length: 5 }, (_, week) =>
-  Array.from({ length: 7 }, (_, index) => add(monday(shown), (week - 2) * 7 + index)))
+/** The first day of the month view and the one after its last: the whole weeks that the month of the shown day touches. */
+export function monthRange(shown: string): [string, string] {
+  const first = `${shown.slice(0, 7)}-01`
+  return [monday(first), add(monday(add(addMonths(first, 1), -1)), 7)]
+}
+
+/** The four to six weeks of the month view. */
+export function monthWeeks(shown: string) {
+  const [from, to] = monthRange(shown)
+  return Array.from({ length: diffDays(from, to) / 7 }, (_, week) => Array.from({ length: 7 }, (_, index) => add(from, week * 7 + index)))
+}
 
 export type Lane = { event: Appointment; from: number; to: number; row: number; bar: boolean }
 export type WeekLayout = { items: Lane[]; hidden: number[] }
@@ -101,22 +109,4 @@ export function layoutWeek(week: string[], events: Appointment[], rows: number):
     }
   }
   return { items: items.filter(item => !hidden.has(item)), hidden: week.map((_, day) => on(day).filter(item => hidden.has(item)).length) }
-}
-
-/**
- * A compact week has one row. A day with several appointments shows only their number; one over
- * several days is a bar only when none of its days has another one, else an entry on each lone day.
- */
-export function layoutCompactWeek(week: string[], events: Appointment[]) {
-  const days = week.map(day => eventsOn(events, day))
-  const items: Lane[] = []
-  days.forEach((list, day) => {
-    if (list.length !== 1) return
-    const event = list[0]
-    const span = columns(event, week)!
-    const whole = isBar(event) && days.slice(span.from, span.to + 1).every(other => other.length === 1)
-    if (!whole) items.push({ event, from: day, to: day, row: 0, bar: false })
-    else if (day === span.from) items.push({ event, ...span, row: 0, bar: true })
-  })
-  return { items, summaries: days.map(list => list.length > 1 ? list : null) }
 }

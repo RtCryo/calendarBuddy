@@ -2,11 +2,10 @@ import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import { accountApi, type Account } from '../api/calendar'
 import { setAccountZone } from '../calendar/dates'
 import { useDataChanged } from '../voice/changes'
-import { AccountContext } from './context'
+import { AccountContext, useAccount } from './context'
 
 /**
- * Loads the account once before the pages render: they convert dates in its time zone and
- * show its day colors, so no default colors flash up.
+ * Loads the account once. The sidebar shows at once; the pages wait in `AccountReady`.
  */
 export function AccountProvider({ children }: { children: ReactNode }) {
   const [account, setLoaded] = useState<Account | null>(null)
@@ -28,7 +27,10 @@ export function AccountProvider({ children }: { children: ReactNode }) {
   useEffect(() => { void reload().finally(() => setReady(true)) }, [reload])
   // Settings can change by voice too. The pages stay rendered, so nothing typed is lost.
   useDataChanged(() => void reload())
-  return <AccountContext.Provider value={{ account, setAccount, reload }}>
-    {ready ? children : <p role="status">Loading your workspace…</p>}
-  </AccountContext.Provider>
+  return <AccountContext.Provider value={{ account, ready, setAccount, reload }}>{children}</AccountContext.Provider>
+}
+
+/** Pages convert dates in the account's time zone and show its day colors, so no default colors flash up. */
+export function AccountReady({ children }: { children: ReactNode }) {
+  return useAccount().ready ? children : <p role="status">Loading your workspace…</p>
 }
